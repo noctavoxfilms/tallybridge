@@ -1,6 +1,6 @@
 # TallyBridge — Instrucciones de Build
 
-Versión de release documentada: **1.5.14**. Incluye Tally + IFB Program-Minus + Cue privado del Director.
+Versión de release documentada: **1.5.15**. Incluye Tally + IFB Program-Minus + Cue privado del Director, y la búsqueda de switchers en la red.
 
 ## Requisitos
 

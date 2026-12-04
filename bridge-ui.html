@@ -178,6 +178,7 @@ select.input option{background:#1a1a1a;}
 .disc-tag{font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--txt3);border:1px solid var(--b2);border-radius:3px;padding:1px 5px;white-space:nowrap;}
 .disc-tag.warn{color:var(--ylw);border-color:var(--ylw);}
 .disc-row .probe-btn{padding:5px 11px;font-size:12px;}
+@media(max-width:900px){.disc-tag.local{display:none;}}
 .disc-msg{margin-top:8px;font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--txt3);}
 .ln-hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .ln-hint .probe-btn{padding:5px 11px;font-size:12px;}
@@ -1072,7 +1073,7 @@ function renderDiscover() {
       ? t('discNoneBrand').replace('{name}', SW_NAME[d.brand] || d.brand).replace('{nets}', escHtml(nets || '—'))
       : t('discNone').replace('{nets}', escHtml(nets || '—'))}</div>`
     else body = d.found.map((f, i) => {
-      const tags = (f.host === '127.0.0.1' ? `<span class="disc-tag">${t('discThisMac')}</span>` : '') +
+      const tags = (f.host === '127.0.0.1' ? `<span class="disc-tag local">${t('discThisMac')}</span>` : '') +
         (f.password ? `<span class="disc-tag">${t('discPassword')}</span>` : '') +
         (f.otherSubnet ? `<span class="disc-tag warn" title="${escHtml(t('discOtherNetTip').replace('{nets}', nets))}">${t('discOtherNet')}</span>` : '')
       return `<div class="disc-row"><span class="disc-ico">${brandIcon(f.switcher)}</span>` +
