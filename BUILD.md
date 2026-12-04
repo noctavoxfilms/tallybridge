@@ -72,13 +72,13 @@ npm run electron
 ```bash
 npm run build:mac
 ```
-Salida: `dist/TallyBridge-X.Y.Z-{x64,arm64}.dmg` (un DMG por arquitectura)
+Salida: `dist.noindex/TallyBridge-X.Y.Z-{x64,arm64}.dmg` (un DMG por arquitectura)
 
 ### Windows (genera instalador .exe)
 ```bash
 npm run build:win
 ```
-Salida: `dist/TallyBridge.Setup.X.Y.Z.exe` (instalador universal x64 + ARM64)
+Salida: `dist.noindex/TallyBridge.Setup.X.Y.Z.exe` (instalador universal x64 + ARM64)
 
 ### Ambos a la vez
 ```bash
@@ -102,7 +102,8 @@ tallybridge/
 │   ├── icon.png        ← 1024x1024 (para generar icns/ico)
 │   ├── icon.icns       ← Mac (generado)
 │   └── icon.ico        ← Windows (generado)
-└── dist/               ← generado por electron-builder
+└── dist.noindex/       ← generado por electron-builder (termina en .noindex: Spotlight no
+                           lista cada TallyBridge.app armada junto a la instalada)
     ├── TallyBridge-X.Y.Z-arm64.dmg
     ├── TallyBridge-X.Y.Z-x64.dmg
     └── TallyBridge.Setup.X.Y.Z.exe
@@ -112,7 +113,7 @@ tallybridge/
 
 ## Distribución a clientes
 
-El tag `vX.Y.Z` publica los archivos de `dist/` en GitHub Releases. La página
+El tag `vX.Y.Z` publica los archivos de `dist.noindex/` en GitHub Releases. La página
 `tallycomm.com/bridge` consulta ese release y es el punto de descarga público;
 no se copian binarios manualmente al servidor web.
 
@@ -163,7 +164,7 @@ El script:
 4. Notariza y adjunta el ticket de Apple a cada contenedor `.dmg`; además valida el ticket y el DMG antes de continuar
 5. Regenera los `.blockmap` y `latest-mac.yml` **después** del stapling, para que el auto-updater publique los hashes reales
 6. Notarización toma 1–3 min (Apple escanea el binario)
-7. Output: `dist/TallyBridge-X.Y.Z-{x64,arm64}.dmg` firmado, notarizado y listo para publicar junto a sus `.blockmap` y `latest-mac.yml`
+7. Output: `dist.noindex/TallyBridge-X.Y.Z-{x64,arm64}.dmg` firmado, notarizado y listo para publicar junto a sus `.blockmap` y `latest-mac.yml`
 
 > Al publicar un release de macOS, sube los dos `.dmg`, sus dos `.dmg.blockmap` y `latest-mac.yml` del mismo build. No mezcles archivos de builds distintos.
 
@@ -171,14 +172,14 @@ El script:
 
 ```bash
 # 1. Ver que el .app interno está firmado correctamente
-codesign --verify --deep --strict --verbose=2 dist/mac-arm64/TallyBridge.app
+codesign --verify --deep --strict --verbose=2 dist.noindex/mac-arm64/TallyBridge.app
 
 # 2. Verificar notarización + staple
-spctl --assess --type exec --verbose dist/mac-arm64/TallyBridge.app
+spctl --assess --type exec --verbose dist.noindex/mac-arm64/TallyBridge.app
 # Output esperado: "accepted" + "source=Notarized Developer ID"
 
 # 3. Verificar que el DMG tiene el ticket stapleado
-xcrun stapler validate dist/TallyBridge-1.4.0-arm64.dmg
+xcrun stapler validate dist.noindex/TallyBridge-1.4.0-arm64.dmg
 # Output esperado: "The validate action worked!"
 ```
 
@@ -192,7 +193,7 @@ xcrun stapler validate dist/TallyBridge-1.4.0-arm64.dmg
 6. Commit y push de `main`.
 7. Crear y empujar el tag exacto: `git tag vX.Y.Z` y `git push origin vX.Y.Z`.
 8. Esperar los jobs `build-windows`, `build-mac` y `release` del workflow `Build TallyBridge`.
-9. Descargar el DMG público, validar `xcrun stapler validate`, montar y ejecutar. No validar sólo el `.app` suelto de `dist/mac-*`: el artefacto de distribución es el DMG notarizado.
+9. Descargar el DMG público, validar `xcrun stapler validate`, montar y ejecutar. No validar sólo el `.app` suelto de `dist.noindex/mac-*`: el artefacto de distribución es el DMG notarizado.
 10. Confirmar que GitHub Release contiene dos DMG, sus blockmaps, el instalador Windows y su blockmap, además de los metadatos del updater generados por el mismo build.
 
 ### Validación específica IFB + Cue de v1.5.14

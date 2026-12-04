@@ -9,8 +9,11 @@ const path = require('path');
 const { executeAppBuilderAsJson } = require('app-builder-lib/out/util/appBuilder');
 
 const projectRoot = path.resolve(__dirname, '..');
-const distDirectory = path.join(projectRoot, 'dist');
-const { version } = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+// Same folder electron-builder writes to (build.directories.output). It ends in .noindex so
+// Spotlight does not list every built TallyBridge.app next to the installed one.
+const distDirectory = path.join(projectRoot, (pkg.build.directories || {}).output || 'dist');
+const { version } = pkg;
 
 const artifacts = [
   `TallyBridge-${version}.dmg`,

@@ -26,6 +26,9 @@
     "appId": "com.tallycomm.tallybridge",
     "productName": "TallyBridge",
     "copyright": "Copyright © 2025 Noctavox",
+    "directories": {
+      "output": "dist.noindex"
+    },
     "files": [
       "electron-main.js",
       "bridge.js",

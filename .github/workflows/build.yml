@@ -42,8 +42,8 @@ jobs:
         with:
           name: TallyBridge-Windows
           path: |
-            dist/*.exe
-            dist/*.exe.blockmap
+            dist.noindex/*.exe
+            dist.noindex/*.exe.blockmap
           retention-days: 30
 
   # ── BUILD MAC (signed + notarized) ───────────────────────────
@@ -125,7 +125,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
-          for dmg in dist/*.dmg; do
+          for dmg in dist.noindex/*.dmg; do
             echo "▸ Notarizing $dmg..."
             xcrun notarytool submit "$dmg" \
               --apple-id "$APPLE_ID" \
@@ -138,7 +138,7 @@ jobs:
 
       - name: Verify signatures + tickets
         run: |
-          for dmg in dist/*.dmg; do
+          for dmg in dist.noindex/*.dmg; do
             echo "=== $dmg ==="
             xcrun stapler validate "$dmg" || true
           done
@@ -148,8 +148,8 @@ jobs:
         with:
           name: TallyBridge-Mac
           path: |
-            dist/*.dmg
-            dist/*.dmg.blockmap
+            dist.noindex/*.dmg
+            dist.noindex/*.dmg.blockmap
           retention-days: 30
 
       - name: Cleanup keychain

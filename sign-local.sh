@@ -8,7 +8,7 @@
 #   2. ~/.tallybridge-sign.env with APPLE_ID + APPLE_TEAM_ID +
 #      APPLE_APP_SPECIFIC_PASSWORD (see error message below if missing)
 #
-# Output: dist/TallyBridge-X.Y.Z-{x64,arm64}.dmg — signed, notarized,
+# Output: dist.noindex/TallyBridge-X.Y.Z-{x64,arm64}.dmg — signed, notarized,
 # stapled, and with fresh auto-update metadata.
 
 set -e
@@ -75,7 +75,7 @@ npm run build:mac
 echo ""
 echo "▸ Post-build: notarizing + stapling DMG containers..."
 echo ""
-for dmg in dist/*.dmg; do
+for dmg in dist.noindex/*.dmg; do
   [ -f "$dmg" ] || continue
   echo "  → $dmg"
   xcrun notarytool submit "$dmg" \
@@ -95,6 +95,6 @@ node scripts/finalize-mac-release.js
 echo ""
 echo "✅ Build complete. Signed + notarized + stapled artifacts:"
 echo ""
-ls -lh dist/*.dmg 2>/dev/null | awk '{printf "  %s  (%s)\n", $NF, $5}'
+ls -lh dist.noindex/*.dmg 2>/dev/null | awk '{printf "  %s  (%s)\n", $NF, $5}'
 echo ""
 echo "Upload to tallycomm.com/bridge when ready."
