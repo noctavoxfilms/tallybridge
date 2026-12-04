@@ -12,6 +12,7 @@ const path      = require('path')
 const fs        = require('fs')
 const { execSync } = require('child_process')
 const { Atem }  = require('atem-connection')
+const { discover } = require('./discover')
 
 const app  = express()
 const PORT = 4000
@@ -23,6 +24,28 @@ const VERSION = (() => {
 // Highest camera number TallyComm accepts — mirrors CFG.CAM_MAX server-side.
 // Tally for anything above this is rejected, so don't auto-map that far.
 const TALLYCOMM_MAX_CAM = 8
+
+// Only this app may talk to the local server. It listens on 127.0.0.1, but any
+// web page open in a browser on this computer can still reach that address:
+// /events used to answer with CORS `*` and carried the TallyComm API key, and
+// a page could POST /api/disconnect (or a text/plain /api/connect) and drop the
+// tally mid-show. Three checks, all cheap:
+//   - Host must be our own address — defeats DNS rebinding, where a page on a
+//     hostile domain re-points that domain at 127.0.0.1 to read our answers.
+//   - A request that says where it comes from (Origin / Sec-Fetch-Site) must
+//     come from our own page. Browsers always send them on cross-site requests.
+//   - No CORS headers, so other origins cannot read anything back.
+const OWN_PORT = () => parseInt(process.env.TALLYBRIDGE_PORT) || PORT
+app.use((req, res, next) => {
+  const port = OWN_PORT()
+  const host = String(req.headers.host || '').toLowerCase()
+  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return res.status(403).end()
+  const origin = req.headers.origin
+  if (origin && origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) return res.status(403).end()
+  const site = req.headers['sec-fetch-site']
+  if (site && site !== 'same-origin' && site !== 'none') return res.status(403).end()
+  next()
+})
 app.use(express.json())
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'bridge-ui.html')))
@@ -91,7 +114,8 @@ function saveToDisk() {
       config: { ...state.config, obsPassword: '' },
       mapping: state.mapping,
       history: state.history
-    }, null, 2))
+    }, null, 2), { mode: 0o600 })
+    try { fs.chmodSync(SAVE_FILE, 0o600) } catch {}   // older versions wrote it 0644
   } catch (e) { console.log('[WARN] No se pudo guardar config:', e.message) }
 }
 
@@ -152,6 +176,7 @@ let manualDisconnect = false
 // True while /api/probe holds a throwaway connection. Suppresses tally output
 // (see _postTally) so testing a switcher never lights anyone's camera.
 let probing          = false
+let discovering      = false
 
 // ── RGBlink UDP ────────────────────────────────────────────────
 // Protocolo basado en companion-module-rgblink-mini (Bitfocus)
@@ -470,7 +495,12 @@ function atemConnect(cfg) {
         p.includes('video.mixEffects.0.programInput') ||
         p.includes('video.mixEffects.0.previewInput') ||
         p.includes('video.mixEffects.0.upstreamKeyers') ||
-        p.includes('video.downstreamKeyers')
+        p.includes('video.downstreamKeyers') ||
+        // A mix or the T-bar puts the incoming camera on air before any bus
+        // changes. Without this path _atemBuses never saw inTransition and the
+        // incoming camera ran the whole transition without red. It updates
+        // every frame while moving; the dedup sends only the real changes.
+        p.includes('video.mixEffects.0.transitionPosition')
       )
       if (!touched) return
       if (!newState.video.mixEffects[0]) return
@@ -573,11 +603,10 @@ function vmixConnect(cfg) {
 
     sock.on('error', (err) => {
       if (!resolved) failWith(err)
-      else {
-        log('vMix error: ' + err.message, 'warn')
-        state.connected = false
-        sse('status', statusPayload())
-      }
+      // 'close' always follows and handles it: marking the connection down
+      // here made 'close' skip the reconnect and the tally clear, so a reset
+      // (ECONNRESET when the switcher reboots) left it disconnected for good.
+      else log('vMix error: ' + err.message, 'warn')
     })
 
     sock.on('close', () => {
@@ -862,11 +891,10 @@ function oseeConnect(cfg) {
 
     sock.on('error', (err) => {
       if (!resolved) failWith(err)
-      else {
-        log('Osee error: ' + err.message, 'warn')
-        state.connected = false
-        sse('status', statusPayload())
-      }
+      // 'close' always follows and handles it: marking the connection down
+      // here made 'close' skip the reconnect and the tally clear, so a reset
+      // (ECONNRESET when the switcher reboots) left it disconnected for good.
+      else log('Osee error: ' + err.message, 'warn')
     })
 
     sock.on('close', () => {
@@ -1571,7 +1599,7 @@ function handleAvmatrixMessage(buf) {
   }
   if (cmd === 0x11 && payload.length >= 2 && payload[0] === 0x03) {
     // FTB (Fade To Black): when active, kill all tally
-    if (payload[1] !== 0) updateTallyState(null, null)
+    if (payload[1] !== 0) clearAllTally()
     return
   }
   // Other RX (0x01 sync ack, 0xFF ping ack, etc.) — ignore, only tally matters
@@ -1593,9 +1621,9 @@ function scheduleReconnect(delay = 4000) {
   // used to tell TallyComm anything — a camera that was on PGM stayed lit red
   // on the operator's phone for as long as the switcher was gone. A tally
   // system has to fail dark: if we can't know, nobody is shown on air.
-  // Idempotent: updateTallyState dedups when the state is already null, so the
-  // exponential-backoff recursion below only sends the clear once.
-  updateTallyState(null, null)
+  // Idempotent: once cleared there is nothing on air, so the exponential-backoff
+  // recursion below only sends the clear once.
+  clearAllTally()
   if (reconnectTimer) return
   if (!state.config.tallyRoom) return
   const sw = state.config.switcher || 'obs'
@@ -1669,13 +1697,16 @@ function statusPayload() {
   const pvwScenes = _busScenes(state.pvwScenes, state.pvwScene)
   const toCams = keys => {
     const out = []
-    for (const k of keys) { const c = state.mapping[k] || 0; if (c && !out.includes(c)) out.push(c) }
+    for (const k of keys) { const c = _camOf(k); if (c && !out.includes(c)) out.push(c) }
     return out.sort((a, b) => a - b)
   }
+  // A TEST opens a real connection for a second. It is not one: showing it as
+  // connected flashed the connected screen and rebuilt the form under the
+  // operator's fingers. The probe reports its own result.
   return {
-    connected:  state.connected,
-    connecting: state.connecting,
-    error:      state.error,
+    connected:  state.connected && !probing,
+    connecting: state.connecting && !probing,
+    error:      probing ? null : state.error,
     obsVersion: state.obsVersion,
     pgmScene:   state.pgmScene,
     pvwScene:   state.pvwScene,
@@ -1827,6 +1858,29 @@ function handleEvent({ eventType, eventData }) {
 }
 
 // ── Tally state machine (shared by all switchers) ───────────────
+// What this bridge last told TallyComm is on each bus, whichever path sent it.
+// clearAllTally() turns exactly these off.
+let _onAir = { pgm: [], pvw: [] }
+const _camOf = key => {
+  const c = key ? (state.mapping[key] || 0) : 0
+  return c >= 1 && c <= TALLYCOMM_MAX_CAM ? c : 0   // TallyComm rejects the whole request for anything above 8
+}
+
+// Fail dark: every camera this bridge lit goes off, in one request. Used when
+// the operator disconnects, when the switcher is lost and when the app quits.
+// The single-key path it replaces only cleared the first camera of each bus,
+// so a composite or a running transition left the others lit. Also forgets the
+// dedup state, so whatever the switcher reports after a reconnect is sent again.
+function clearAllTally() {
+  const cams = [..._onAir.pgm, ..._onAir.pvw].filter((c, i, a) => a.indexOf(c) === i).sort((a, b) => a - b)
+  _onAir = { pgm: [], pvw: [] }
+  _lastMultiPgm = null; _lastMultiPvw = null
+  const changed = state.pgmScene || state.pvwScene || (state.pgmScenes || []).length || (state.pvwScenes || []).length
+  Object.assign(state, { pgmScene: null, pvwScene: null, pgmScenes: [], pvwScenes: [] })
+  if (changed) sse('status', statusPayload())
+  return cams.length ? sendTallyCameras(cams, 'clear') : Promise.resolve()
+}
+
 function updateTallyState(newPgmKey, newPvwKey) {
   // Skip if nothing changed (#12 dedup)
   if (newPgmKey === state.pgmScene && newPvwKey === state.pvwScene) return
@@ -1834,17 +1888,17 @@ function updateTallyState(newPgmKey, newPvwKey) {
   const prevPgm = state.pgmScene
   const prevPvw = state.pvwScene
 
-  // Clear previous PGM cam if it's no longer PGM or PVW
+  const nextPgmCam = _camOf(newPgmKey), nextPvwCam = _camOf(newPvwKey)
+  // Clear previous PGM cam if it's no longer PGM or PVW (two scenes can map to
+  // the same camera: then it stays lit and nothing is cleared)
   if (prevPgm && prevPgm !== newPgmKey) {
-    const prevCam = state.mapping[prevPgm] || 0
-    const pvwCam  = state.mapping[newPvwKey] || 0
-    if (prevCam && prevCam !== pvwCam) sendTallyDirect(prevCam, 'clear')
+    const prevCam = _camOf(prevPgm)
+    if (prevCam && prevCam !== nextPvwCam && prevCam !== nextPgmCam) sendTallyDirect(prevCam, 'clear')
   }
   // Clear previous PVW cam if it's no longer PVW or PGM
   if (prevPvw && prevPvw !== newPvwKey && prevPvw !== newPgmKey) {
-    const prevCam = state.mapping[prevPvw] || 0
-    const pgmCam  = state.mapping[newPgmKey] || 0
-    if (prevCam && prevCam !== pgmCam) sendTallyDirect(prevCam, 'clear')
+    const prevCam = _camOf(prevPvw)
+    if (prevCam && prevCam !== nextPgmCam && prevCam !== nextPvwCam) sendTallyDirect(prevCam, 'clear')
   }
 
   state.pgmScene = newPgmKey
@@ -1853,11 +1907,12 @@ function updateTallyState(newPgmKey, newPvwKey) {
   state.pgmScenes = newPgmKey ? [newPgmKey] : []
   state.pvwScenes = newPvwKey ? [newPvwKey] : []
 
-  const pgmCam = newPgmKey ? (state.mapping[newPgmKey] || 0) : 0
-  const pvwCam = newPvwKey ? (state.mapping[newPvwKey] || 0) : 0
+  const pgmCam = nextPgmCam
+  const pvwCam = nextPvwCam
 
   if (pgmCam) sendTallyDirect(pgmCam, 'program')
   if (pvwCam && pvwCam !== pgmCam) sendTallyDirect(pvwCam, 'preview')
+  _onAir = { pgm: pgmCam ? [pgmCam] : [], pvw: pvwCam && pvwCam !== pgmCam ? [pvwCam] : [] }
 
   sse('status', statusPayload())
 }
@@ -1873,7 +1928,7 @@ function updateTallyStateMulti(pgmKeys, pvwKeys) {
   const toCams = keys => {
     const out = []
     for (const k of keys || []) {
-      const cam = state.mapping[k] || 0
+      const cam = _camOf(k)
       if (cam && !out.includes(cam)) out.push(cam)
     }
     return out.sort((a, b) => a - b)
@@ -1894,7 +1949,15 @@ function updateTallyStateMulti(pgmKeys, pvwKeys) {
   state.pvwScene = state.pvwScenes[0] || null
 
   sendTallyCameras(pgm, 'program')
-  sendTallyCameras(pvw, 'preview')
+  // TallyComm ignores an empty PREVIEW (it only ever *sets* that bus), so a PVW
+  // cut to black, bars or a player used to leave the last camera green. Clear
+  // the ones that left instead.
+  if (pvw.length) sendTallyCameras(pvw, 'preview')
+  else {
+    const gone = _onAir.pvw.filter(c => !pgm.includes(c))
+    if (gone.length) sendTallyCameras(gone, 'clear')
+  }
+  _onAir = { pgm, pvw }
   sse('status', statusPayload())
 }
 
@@ -1916,25 +1979,41 @@ function _isByteStringSafe(s) {
 
 // Shared by both tally shapes so the API-key validation and error reporting
 // live in exactly one place.
-async function _postTally(partialBody, label) {
+// One request at a time, in the order the switcher produced them. They used to
+// go out in parallel: on a cut, `program cam2` and `preview cam1` raced, and if
+// the preview landed first TallyComm ignored it (cam1 was still on PGM) and
+// cam1 lost its green. Each request has its own 4 s timeout, so a dead network
+// delays the queue but cannot stall it.
+// The room, server and key are taken when the request is made, not when its
+// turn comes: a clear queued before a reconnect to another event must still go
+// to the event whose cameras it lit.
+let _tallyQueue = Promise.resolve()
+function _postTally(partialBody, label) {
   // A probe opens a real connection to learn what the switcher is, and that
   // connection immediately reports its buses. Nothing may reach TallyComm from
   // it — lighting an operator's phone during a "test connection" would be the
   // same footgun the old test-tally panel was.
-  if (probing) return
-  const room = state.config.tallyRoom?.trim()
+  if (probing) return Promise.resolve()
+  const dest = { room: state.config.tallyRoom, url: state.config.tallyUrl, key: state.config.tallyApiKey }
+  const run = () => _postTallyNow(partialBody, label, dest)
+  _tallyQueue = _tallyQueue.then(run, run)
+  return _tallyQueue
+}
+
+async function _postTallyNow(partialBody, label, dest) {
+  const room = dest.room?.trim()
   if (!room) { log('Sin sala configurada — tally ignorado', 'warn', 'logNoRoom'); return }
   const body = { ...partialBody, room }
-  const url  = `${state.config.tallyUrl.replace(/\/$/, '')}/api/tally`
+  const url  = `${String(dest.url || '').replace(/\/$/, '')}/api/tally`
   const headers = { 'Content-Type': 'application/json' }
   // Add auth header if server requires TALLY_SECRET — empty string means no auth
-  if (state.config.tallyApiKey) {
-    if (!_isByteStringSafe(state.config.tallyApiKey)) {
+  if (dest.key) {
+    if (!_isByteStringSafe(dest.key)) {
       log('API Key inválida (contiene caracteres no válidos) — copiá la clave desde SWITCHER API KEY en el dashboard del evento, no otro texto', 'error', 'logBadApiKey')
       sse('tally', { ...body, ok: false, error: 'invalid_api_key_chars' })
       return
     }
-    headers['x-tallycomm-key'] = state.config.tallyApiKey
+    headers['x-tallycomm-key'] = dest.key
   }
   try {
     const res = await fetch(url, {
@@ -1973,7 +2052,6 @@ app.get('/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache')
   res.setHeader('Connection', 'keep-alive')
-  res.setHeader('Access-Control-Allow-Origin', '*')
   res.flushHeaders()
   sseClients.push(res)
   res.write(`event: status\ndata: ${JSON.stringify(statusPayload())}\n\n`)
@@ -1985,6 +2063,10 @@ app.get('/events', (req, res) => {
 })
 
 app.post('/api/connect', async (req, res) => {
+  if (probing) return res.json({ ok: false, error: 'Prueba en curso' })
+  // Whatever a previous connection lit goes off first, in ITS room: the config
+  // below may point at another event.
+  clearAllTally()
   const { obsHost, obsPort, obsPassword, rgblinkHost, rgblinkPort, atemHost, vmixHost, vmixPort, oseeHost, rolandHost, rolandPort, rolandInputs, tricasterHost, tricasterPort, tricasterInputs, avmatrixHost, avmatrixInputs, tallyUrl, tallyRoom, tallyApiKey, switcher } = req.body
 
   state.config = {
@@ -2008,7 +2090,11 @@ app.post('/api/connect', async (req, res) => {
     avmatrixInputs:  parseInt(avmatrixInputs) || 4,
     tallyUrl:        tallyUrl    || 'https://tallycomm.com',
     tallyRoom:       tallyRoom   || '',
-    tallyApiKey:     tallyApiKey || ''
+    tallyApiKey:     tallyApiKey || '',
+    // IFB has its own credentials (/api/ifb/config); replacing the whole
+    // config here used to erase them from disk on every CONNECT.
+    ifbRoom:         state.config.ifbRoom   || '',
+    ifbApiKey:       state.config.ifbApiKey || ''
   }
 
   manualDisconnect = false
@@ -2050,7 +2136,7 @@ app.post('/api/disconnect', (req, res) => {
   // updateTallyState() — the only function that actually sends. That left the
   // operators' phones lit red with the bridge convinced nothing was on air,
   // so not even a later reconnect corrected it.
-  updateTallyState(null, null)
+  clearAllTally()
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
   if (obsSocket) { try { obsSocket.terminate() } catch {}; obsSocket = null }
   rgblinkDisconnect()
@@ -2187,6 +2273,7 @@ function disconnectAll() {
 app.post('/api/probe', async (req, res) => {
   if (state.connected) return res.json({ ok: false, error: 'Ya hay una conexión activa' })
   if (probing)         return res.json({ ok: false, error: 'Prueba en curso' })
+  if (state.connecting || reconnectTimer) return res.json({ ok: false, error: 'Hay una conexión en curso' })
 
   const sw   = sanitizeSwitcher(req.body.switcher)
   const host = String(req.body.host || '').trim()
@@ -2196,14 +2283,19 @@ app.post('/api/probe', async (req, res) => {
   const field = HOST_FIELD[sw]
   const prevHost = state.config[field]
   const prevSwitcher = state.config.switcher
+  const prevObsPassword = state.config.obsPassword
   state.config[field] = host
   state.config.switcher = sw
+  // OBS 28+ ships with authentication on: without the typed password the
+  // TEST always failed and CONNECT stayed disabled.
+  if (sw === 'obs' && typeof req.body.password === 'string') state.config.obsPassword = req.body.password
   if (req.body.port) {
     const pf = { obs:'obsPort', vmix:'vmixPort', rgblink:'rgblinkPort', roland:'rolandPort', tricaster:'tricasterPort' }[sw]
     if (pf) state.config[pf] = parseInt(req.body.port) || state.config[pf]
   }
 
   probing = true
+  const probeStart = Date.now()
   manualDisconnect = true          // keep scheduleReconnect out of a throwaway connection
   const connectFn = {
     atem: atemConnect, vmix: vmixConnect, rgblink: rgblinkConnect, osee: oseeConnect,
@@ -2223,7 +2315,10 @@ app.post('/api/probe', async (req, res) => {
     })
     log(`Prueba OK: ${sw} responde`, 'success', 'logProbeOk', { name:sw })
   } catch (e) {
-    res.json({ ok: false, error: e.message })
+    // With macOS's Local Network permission denied every LAN connection fails
+    // at once with EHOSTUNREACH; a switcher that is off just never answers.
+    const localNetwork = process.platform === 'darwin' && /EHOSTUNREACH/.test(e.message) && Date.now() - probeStart < 500
+    res.json({ ok: false, error: e.message, localNetwork })
     log(`Prueba fallida: ${e.message}`, 'warn', 'logProbeFail', { error:e.message })
   } finally {
     disconnectAll()
@@ -2233,9 +2328,39 @@ app.post('/api/probe', async (req, res) => {
     })
     state.config[field] = prevHost
     state.config.switcher = prevSwitcher
+    state.config.obsPassword = prevObsPassword
+    // Nothing reached TallyComm during the test: forget what it reported, or a
+    // later clear would switch off cameras this bridge never lit.
+    _onAir = { pgm: [], pvw: [] }
+    _lastMultiPgm = null; _lastMultiPvw = null
     probing = false
     manualDisconnect = false
     sse('status', statusPayload())
+  }
+})
+
+// Finds switchers on the local network (see discover.js). Read-only: it sends
+// the same greetings and queries a connection would, and changes nothing on a
+// device. One search at a time; it takes a few seconds.
+app.post('/api/discover', async (req, res) => {
+  if (discovering) return res.json({ ok: false, error: 'busy' })
+  discovering = true
+  try {
+    let brands = Array.isArray(req.body && req.body.brands)
+      ? req.body.brands.map(sanitizeSwitcher).filter(Boolean) : []
+    if (!brands.length) brands = SWITCHERS.slice()
+    // An AVMatrix connection owns UDP 19522, where its answers arrive.
+    if (avmSocket) brands = brands.filter(b => b !== 'avmatrix')
+    log(`Buscando switchers en la red…`, 'info', 'logDiscovering')
+    const r = await discover({ brands })
+    if (r.blocked) log('macOS no deja que TallyBridge use la red local', 'error', 'logLocalNetworkBlocked')
+    else log(`Búsqueda: ${r.found.length} en ${r.networks.join(', ') || '—'} (${(r.ms / 1000).toFixed(1)} s)`, 'info',
+      'logDiscovered', { n: r.found.length, nets: r.networks.join(', ') || '—' })
+    res.json({ ok: true, ...r })
+  } catch (e) {
+    res.json({ ok: false, error: e.message })
+  } finally {
+    discovering = false
   }
 })
 
@@ -2299,10 +2424,11 @@ let _shuttingDown = false
 async function shutdownTally(reason = 'exit') {
   if (_shuttingDown) return
   _shuttingDown = true
-  if (!state.pgmScene && !state.pvwScene) return
+  if (!_onAir.pgm.length && !_onAir.pvw.length) return
   log(`Apagando tally antes de salir (${reason})`, 'warn')
-  updateTallyState(null, null)
-  await new Promise(r => setTimeout(r, 600))
+  // Wait for the clear itself (it may be queued behind other tally requests),
+  // but never hold the quit for more than 2 s.
+  await Promise.race([clearAllTally(), new Promise(r => setTimeout(r, 2000))])
 }
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {

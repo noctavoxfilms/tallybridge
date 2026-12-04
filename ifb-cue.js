@@ -22,6 +22,14 @@
   }
 
   function byId(id) { return document.getElementById(id) }
+  // Same helper as ifb-return.js, which keeps its own copy inside its closure:
+  // without this one every status line here threw "tr is not defined" and the
+  // cue module died on start.
+  function tr(key, fallback) {
+    return typeof window.TallyBridgeText === 'function'
+      ? window.TallyBridgeText(key) || fallback
+      : fallback
+  }
   function setStatus(status, text) {
     state.status = status
     var el = byId('ifb-cue-status')

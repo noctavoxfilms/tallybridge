@@ -32,6 +32,7 @@
     "files": [
       "electron-main.js",
       "bridge.js",
+      "discover.js",
       "bridge-ui.html",
       "ifb-return.js",
       "ifb-cue.js",
@@ -52,7 +53,11 @@
         "teamId": "8922S5NL5T"
       },
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "TallyBridge uses the selected console audio input to send Program-Minus only to authorized on-camera talent."
+        "NSMicrophoneUsageDescription": "TallyBridge uses the selected console audio input to send Program-Minus only to authorized on-camera talent.",
+        "NSLocalNetworkUsageDescription": "TallyBridge connects to your video switcher on the local network to read which cameras are on air, and can search the network to find it.",
+        "NSBonjourServices": [
+          "_blackmagic._tcp"
+        ]
       },
       "target": [
         {

@@ -165,6 +165,22 @@ select.input option{background:#1a1a1a;}
 .ls-detail{font-family:var(--mono);font-size:12px;color:var(--txt);word-break:break-all;}
 .ls-btn{padding:9px 16px;background:var(--grn);border:none;border-radius:3px;color:#0a0a0a;font-family:var(--sans);font-size:13px;font-weight:700;letter-spacing:.06em;cursor:pointer;flex-shrink:0;}
 .ls-btn:hover{opacity:.88;}
+.disc{border:1px solid var(--b1);border-radius:var(--radius);padding:10px 12px;margin-bottom:14px;}
+.disc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.disc-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--txt3);}
+.disc-sub{flex:1;min-width:0;font-family:var(--mono);font-size:10px;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.disc-head .probe-btn{padding:6px 12px;font-size:12px;}
+.disc-row{display:flex;align-items:center;gap:10px;padding:7px 0 0;margin-top:7px;border-top:1px solid var(--b1);}
+.disc-ico{width:44px;height:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.disc-ico img{max-width:44px;max-height:20px;object-fit:contain;}
+.disc-name{flex:1;min-width:0;font-size:13px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.disc-ip{font-family:var(--mono);font-size:11px;color:var(--txt2);white-space:nowrap;}
+.disc-tag{font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--txt3);border:1px solid var(--b2);border-radius:3px;padding:1px 5px;white-space:nowrap;}
+.disc-tag.warn{color:var(--ylw);border-color:var(--ylw);}
+.disc-row .probe-btn{padding:5px 11px;font-size:12px;}
+.disc-msg{margin-top:8px;font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--txt3);}
+.ln-hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.ln-hint .probe-btn{padding:5px 11px;font-size:12px;}
 .pick-hint{font-family:var(--mono);font-size:12px;color:var(--txt2);text-align:center;padding:18px 12px;line-height:1.6;}
 .error-msg{background:var(--red-bg);border:1px solid var(--red);border-radius:var(--radius);padding:10px 14px;font-family:var(--mono);font-size:10px;color:var(--red);line-height:1.6;margin-top:12px;}
 
@@ -413,6 +429,9 @@ var _i = {
   logProbing:         { en: 'Testing {name} at {target}…', es: 'Probando {name} en {target}…' },
   logProbeOk:         { en: 'Test OK: {name} responds',  es: 'Prueba OK: {name} responde' },
   logProbeFail:       { en: 'Test failed: {error}',      es: 'Prueba fallida: {error}' },
+  logDiscovering:     { en: 'Searching the network for switchers…', es: 'Buscando switchers en la red…' },
+  logDiscovered:      { en: 'Search: {n} found on {nets}', es: 'Búsqueda: {n} en {nets}' },
+  logLocalNetworkBlocked: { en: 'macOS is not letting TallyBridge use the local network', es: 'macOS no deja que TallyBridge use la red local' },
   logInputMode:       { en: 'Osee: input assignment = {mode}', es: 'Osee: asignación de entradas = {mode}' },
   // El rótulo del modo se traduce acá; el servidor solo manda el número.
   oseeMode0:          { en: '4 physical ports',      es: '4 puertos físicos' },
@@ -431,6 +450,20 @@ var _i = {
   probeOkSources:   { en: 'responds · {n} sources', es: 'responde · {n} fuentes' },
   probeOkNext:      { en: 'Now fill in the TallyComm details →', es: 'Ahora completá los datos de TallyComm →' },
   probeFail:        { en: 'No answer:',          es: 'No responde:' },
+  discTitle:        { en: 'SWITCHERS ON THE NETWORK', es: 'SWITCHERS EN LA RED' },
+  discBtn:          { en: 'SEARCH',              es: 'BUSCAR' },
+  discBusy:         { en: 'SEARCHING…',          es: 'BUSCANDO…' },
+  discUse:          { en: 'USE',                 es: 'USAR' },
+  discNone:         { en: 'No switcher found on {nets}.', es: 'No se encontró ningún switcher en {nets}.' },
+  discNoneBrand:    { en: 'No {name} found on {nets}.', es: 'No se encontró ningún {name} en {nets}.' },
+  discThisMac:      { en: 'this computer',       es: 'esta computadora' },
+  discPassword:     { en: 'password',            es: 'contraseña' },
+  discOtherNet:     { en: 'other network',       es: 'otra red' },
+  discOtherNetTip:  { en: 'Its IP is outside {nets}: change it so it is on this network.', es: 'Su IP está fuera de {nets}: cambiásela para que quede en esta red.' },
+  discAvmBusy:      { en: 'AVMatrix was not searched: another program is using UDP port 19522.', es: 'No se buscó AVMatrix: otro programa usa el puerto UDP 19522.' },
+  lnBlocked:        { en: 'macOS is not letting TallyBridge use the local network.', es: 'macOS no deja que TallyBridge use la red local.' },
+  lnHow:            { en: 'Turn it on in System Settings → Privacy & Security → Local Network.', es: 'Activalo en Ajustes del Sistema → Privacidad y seguridad → Red local.' },
+  lnOpen:           { en: 'OPEN SETTINGS',       es: 'ABRIR AJUSTES' },
   pickFirst:        { en: 'Pick a switcher above to configure it.', es: 'Elegí un switcher arriba para configurarlo.' },
   needSwitcher:     { en: 'Pick a switcher to begin', es: 'Elegí un switcher para empezar' },
   needProbe:        { en: 'Test the connection with the switcher', es: 'Probá la conexión con el switcher' },
@@ -662,6 +695,7 @@ function captureFormState() {
   const v = id => { const el = document.getElementById(id); return el ? el.value : undefined }
   const set = (k, id) => { const x = v(id); if (x !== undefined) ui[k] = x }
   set('savedObsHost','obsHost');           set('savedObsPort','obsPort')
+  set('typedObsPassword','obsPassword')    // memory only: the password is never saved to disk
   set('savedRgblinkHost','rgblinkHost');   set('savedRgblinkPort','rgblinkPort')
   set('savedAtemHost','atemHost')
   set('savedVmixHost','vmixHost');         set('savedVmixPort','vmixPort')
@@ -716,6 +750,7 @@ const ui = {
   savedIfbApiKey: '',
   probe: null,         // resultado de la última prueba de conexión
   probeOk: false,
+  disc: null,          // última búsqueda en la red: { busy, found, networks, blocked, brand }
   history: {}          // switcher → addresses that connected before
 }
 
@@ -908,12 +943,13 @@ function renderConnect(error) {
         <section class="signal-pane tally-pane">
           <div class="signal-pane-head"><strong>TALLY</strong><span class="path-chip">${stage >= 4 ? 'LISTO PARA CONECTAR' : 'CONFIGURACIÓN'}</span></div>
           ${renderLastSession()}
+          ${renderDiscover()}
           <div class="tally-setup">
             <div><div class="form-section-label">${t('step1')}</div><div class="switch-row">${SWITCHER_LIST.map(([k, n, sub, tag]) => `
               <div class="switch-opt ${sw === k ? 'active' : ''}" onclick="selectSwitcher('${k}')">${tag ? `<span class="sw-tag">${tag}</span>` : ''}<span class="switch-opt-icon">${brandIcon(k)}</span><div class="switch-opt-name">${n}</div><div class="switch-opt-badge">${sw === k ? t('selected') : sub}</div></div>`).join('')}</div></div>
             <div class="form-card ${stage >= 3 ? 'ok' : stage === 2 ? 'now' : ''}" id="switcher-fields">${fields}<div id="probe-result">${renderProbeResult()}</div></div>
           </div>
-          ${error ? `<div class="error-msg">${escHtml(error)}</div>` : ''}
+          ${error ? `<div class="error-msg">${escHtml(error)}${isMacLnError(error) ? `<div class="ln-hint" style="margin-top:6px">${lnHintHtml()}</div>` : ''}</div>` : ''}
           <button class="connect-btn" id="connect-btn" onclick="doConnect()"${stage >= 4 ? '' : ' disabled'}>${t('connectBtn')}</button>
           <div class="go-hint" id="go-hint">${stage >= 4 ? '' : stage < 2 ? t('needSwitcher') : stage < 3 ? t('needProbe') : t('needTallycomm')}</div>
         </section>
@@ -970,6 +1006,7 @@ function renderProbeResult() {
     return `<div class="probe-msg ok"><span>OK</span><div>${escHtml(p.device || '')}${src}<br>
       <span style="color:var(--txt2)">${t('probeOkNext')}</span></div></div>`
   }
+  if (p.localNetwork || isMacLnError(p.error)) return `<div class="probe-msg err"><span>ERROR</span><div class="ln-hint">${lnHintHtml()}</div></div>`
   return `<div class="probe-msg err"><span>ERROR</span><div>${t('probeFail')} ${escHtml(p.error || '')}</div></div>`
 }
 
@@ -979,6 +1016,9 @@ function renderProbeResult() {
 async function doProbe(btn) {
   const sw = ui.selectedSwitcher
   if (!sw) return
+  // The status events of the test rebuild this form from ui.saved*: keep what
+  // is typed, or the field went back to the old IP and CONNECT used that one.
+  captureFormState()
   const hostEl = document.getElementById({
     obs:'obsHost', vmix:'vmixHost', atem:'atemHost', rgblink:'rgblinkHost',
     osee:'oseeHost', roland:'rolandHost', tricaster:'tricasterHost', avmatrix:'avmatrixHost' }[sw])
@@ -991,7 +1031,8 @@ async function doProbe(btn) {
   if (btn) { btn.disabled = true; btn.textContent = t('probing') }
   const r = await fetch('/api/probe', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ switcher: sw, host, port: portEl ? portEl.value : undefined })
+    body: JSON.stringify({ switcher: sw, host, port: portEl ? portEl.value : undefined,
+      password: sw === 'obs' ? (document.getElementById('obsPassword') || {}).value || '' : undefined })
   }).then(x => x.json()).catch(e => ({ ok: false, error: e.message }))
 
   ui.probe = r
@@ -1000,6 +1041,88 @@ async function doProbe(btn) {
   const box = document.getElementById('probe-result')
   if (box) box.innerHTML = renderProbeResult()
   refreshConnectState()
+  if (!r.ok && !r.localNetwork) autoFind(sw, host, r.error)
+}
+
+// ── Búsqueda en la red ─────────────────────────────────────────
+// The server tries every brand's own greeting on the local network (discover.js)
+// and lists what answered. USE fills in the address and runs the same TEST as
+// typing it; connecting is still the operator's click.
+const isMac = /Macintosh|Mac OS X/.test(navigator.userAgent)
+function isMacLnError(err) { return isMac && /EHOSTUNREACH/.test(String(err || '')) }
+function lnHintHtml() {
+  return `<span>${t('lnBlocked')} ${t('lnHow')}</span>` +
+    `<button class="probe-btn" onclick="openLocalNetworkSettings()">${t('lnOpen')}</button>`
+}
+function openLocalNetworkSettings() {
+  window.open('x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork')
+}
+const SW_NAME = { obs:'OBS', vmix:'vMix', atem:'ATEM', rgblink:'RGBlink', osee:'Osee', roland:'Roland',
+                  tricaster:'TriCaster', avmatrix:'AVMatrix' }
+
+function renderDiscover() {
+  const d = ui.disc
+  const nets = d && d.networks && d.networks.length ? d.networks.join(', ') : ''
+  const sub = d && !d.busy && nets ? nets + (d.ms ? ' · ' + (d.ms / 1000).toFixed(1) + ' s' : '') : ''
+  let body = ''
+  if (d && !d.busy) {
+    if (d.blocked) body = `<div class="probe-msg err"><div class="ln-hint">${lnHintHtml()}</div></div>`
+    else if (d.error) body = `<div class="disc-msg">${escHtml(d.error)}</div>`
+    else if (!d.found.length) body = `<div class="disc-msg">${d.brand
+      ? t('discNoneBrand').replace('{name}', SW_NAME[d.brand] || d.brand).replace('{nets}', escHtml(nets || '—'))
+      : t('discNone').replace('{nets}', escHtml(nets || '—'))}</div>`
+    else body = d.found.map((f, i) => {
+      const tags = (f.host === '127.0.0.1' ? `<span class="disc-tag">${t('discThisMac')}</span>` : '') +
+        (f.password ? `<span class="disc-tag">${t('discPassword')}</span>` : '') +
+        (f.otherSubnet ? `<span class="disc-tag warn" title="${escHtml(t('discOtherNetTip').replace('{nets}', nets))}">${t('discOtherNet')}</span>` : '')
+      return `<div class="disc-row"><span class="disc-ico">${brandIcon(f.switcher)}</span>` +
+        `<span class="disc-name">${escHtml(f.label || SW_NAME[f.switcher])}</span>` +
+        `<span class="disc-ip">${escHtml(f.host)}</span>${tags}` +
+        `<button class="probe-btn" onclick="useFound(${i})"${f.otherSubnet ? ' disabled' : ''}>${t('discUse')}</button></div>`
+    }).join('')
+    if ((d.notes || []).includes('avmatrix-port-busy')) body += `<div class="disc-msg">${t('discAvmBusy')}</div>`
+  }
+  return `<div class="disc"><div class="disc-head"><span class="disc-lbl">${t('discTitle')}</span>` +
+    `<span class="disc-sub">${escHtml(sub)}</span>` +
+    `<button class="probe-btn" onclick="doDiscover()"${d && d.busy ? ' disabled' : ''}>${d && d.busy ? t('discBusy') : t('discBtn')}</button></div>${body}</div>`
+}
+
+async function doDiscover(brand) {
+  if (ui.disc && ui.disc.busy) return
+  captureFormState()
+  ui.disc = { busy: true, found: [], brand: brand || null }
+  renderConnect(null)
+  const r = await fetch('/api/discover', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(brand ? { brands: [brand] } : {})
+  }).then(x => x.json()).catch(e => ({ ok: false, error: e.message }))
+  captureFormState()
+  ui.disc = r.ok ? { ...r, busy: false, brand: brand || null }
+                 : { busy: false, found: [], error: r.error === 'busy' ? null : r.error, brand: brand || null }
+  if (!ui.connected) renderConnect(null)
+  return ui.disc
+}
+
+// After a TEST or CONNECT that got no answer, look for that brand on the network:
+// a switcher that came back with another address (DHCP) shows up ready to USE.
+function autoFind(sw, host, err) {
+  if (!sw || ui.connected || (ui.disc && ui.disc.busy)) return
+  if (!/timeout|EHOSTDOWN|EHOSTUNREACH|ENETUNREACH|ECONNREFUSED|ETIMEDOUT|no respondi/i.test(String(err || ''))) return
+  if (isMacLnError(err)) return
+  doDiscover(sw)
+}
+
+function useFound(i) {
+  const f = ui.disc && ui.disc.found && ui.disc.found[i]
+  if (!f) return
+  captureFormState()
+  const cap = f.switcher.charAt(0).toUpperCase() + f.switcher.slice(1)
+  ui['saved' + cap + 'Host'] = f.host
+  if (f.port && ['obs', 'vmix', 'roland', 'tricaster', 'rgblink'].includes(f.switcher)) ui['saved' + cap + 'Port'] = f.port
+  ui.selectedSwitcher = f.switcher
+  ui.probe = null; ui.probeOk = false
+  renderConnect(null)
+  doProbe(document.querySelector('#switcher-fields .probe-btn'))
 }
 
 function renderLastSession() {
@@ -1068,7 +1191,7 @@ function renderOBSFields() {
     </div>
     <div class="field">
       <span class="field-label">${t('password')}</span>
-      <input class="input" type="password" id="obsPassword" placeholder="${t('passwordHint')}">
+      <input class="input" type="password" id="obsPassword" value="${escHtml(ui.typedObsPassword || '')}" placeholder="${t('passwordHint')}">
     </div>${hostDatalist('obs','dl-obsHost')}`
 }
 
@@ -1343,7 +1466,7 @@ function renderSceneTable() {
       <td class="scene-name-cell">${esc(display)}${badge}</td>
       <td style="padding:4px 6px;">
         <select class="cam-select${cam?' assigned':''}"
-          onchange="setMapping('${esc(name)}', this.value); this.className='cam-select'+(this.value!='0'?' assigned':'')">
+          data-scene="${esc(name)}" onchange="setMapping(this.dataset.scene, this.value); this.className='cam-select'+(this.value!='0'?' assigned':'')">
           ${opts}
         </select>
       </td>
@@ -1442,6 +1565,8 @@ async function doConnect() {
   }).then(r => r.json()).catch(e => ({ ok: false, error: e.message }))
 
   if (!res.ok && btn) { btn.disabled = false; btn.textContent = t('connectBtn') }
+  if (!res.ok) autoFind(cfg.switcher, cfg[{ obs:'obsHost', vmix:'vmixHost', atem:'atemHost', rgblink:'rgblinkHost',
+    osee:'oseeHost', roland:'rolandHost', tricaster:'tricasterHost', avmatrix:'avmatrixHost' }[cfg.switcher]], res.error)
 }
 
 async function doDisconnect() {

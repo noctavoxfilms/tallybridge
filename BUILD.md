@@ -95,6 +95,7 @@ npm run build:all
 tallybridge/
 ├── electron-main.js    ← proceso principal de Electron
 ├── bridge.js           ← servidor Express + lógica OBS/switcher
+├── discover.js         ← búsqueda de switchers en la red (BUSCAR); va en build.files
 ├── bridge-ui.html      ← interfaz de usuario
 ├── package.json        ← config + dependencias
 ├── assets/
