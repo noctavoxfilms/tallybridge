@@ -1087,7 +1087,13 @@ func (e *Engine) IFBCue(kind, room, apiKey string) HTTPResult {
 func (e *Engine) postJSON(u, apiKey, room, badJSON string) (HTTPResult, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	js, _ := json.Marshal(map[string]string{"room": room})
+	body := map[string]any{"room": room}
+	// El sondeo del Cue solo corre con el retorno publicado (D-03): se lo dice al servidor, que concede el
+	// Cue al Director solo mientras un Bridge lleva el IFB. La 1.5 no lo manda y el servidor mira LiveKit.
+	if strings.HasSuffix(u, "/api/ifb/cue-state") {
+		body["publishing"] = true
+	}
+	js, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, strings.NewReader(string(js)))
 	if err != nil {
 		return HTTPResult{}, false, err
