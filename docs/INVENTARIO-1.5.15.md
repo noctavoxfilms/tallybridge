@@ -1,0 +1,31 @@
+# Inventario de la 1.5.15: lo que la 2.0 no puede perder
+
+Javier aprobó el diseño de TallyBridge 2.0 el 17 dic 2026 y pidió que la versión nativa no pierda ninguna función de
+la 1.5.15. Este inventario lista todo lo que hace la 1.5.15, leído del código (commit `860c554`). **La 2.0 está
+terminada cuando cada casilla de las tres partes está hecha y probada.** Lo que no figura acá se pierde.
+
+| Parte | Archivo | Qué cubre | Funciones |
+|---|---|---|---|
+| A | [INVENTARIO-1.5.15-A-motor.md](INVENTARIO-1.5.15-A-motor.md) | `bridge.js`: configuración, conexión, las 8 marcas, envío a TallyComm, mapeo, rutas locales | 220 |
+| B | [INVENTARIO-1.5.15-B-ventana.md](INVENTARIO-1.5.15-B-ventana.md) | `bridge-ui.html`, `electron-main.js`, `discover.js`, empaquetado; diccionario EN/ES completo (254 claves) | 131 |
+| C | [INVENTARIO-1.5.15-C-ifb.md](INVENTARIO-1.5.15-C-ifb.md) | `ifb-return.js`, `ifb-cue.js`: retorno Program-Minus, Cue del Director, tokens, estados | 122 |
+| | | **Total** | **473** |
+
+## Cómo se usa
+
+- Cada función tiene un ID (`OSE-12`, `SWU-03`, `CUE-07`) para citarla: «falta OSE-12».
+- `- [ ]` pendiente; `- [x]` hecha **y probada** en la 2.0. Se marca en el mismo commit que la prueba, con el nombre
+  de la prueba al lado (`osee_test.go: TestOseeMultiSource`) o, si solo se puede con el equipo, la fecha y el equipo.
+- Cada parte tiene un Anexo C (o D) con los posibles bugs de la 1.5.15. Los que se corrigen en la 2.0 llevan en el
+  código un comentario «Nuevo en la 2.0: …»; los que se copian a propósito, la razón.
+- Los números de línea `(L123)` son de la 1.5.15. Si el md5 de un archivo cambió, pueden haberse corrido.
+
+## Dónde vive cada cosa en la 2.0
+
+| Qué | Dónde |
+|---|---|
+| Motor (marcas, búsqueda, envío a TallyComm, mapeo, configuración) | `core/` (Go), con simuladores en `core/sim/` y pruebas `core/*_test.go` |
+| Interfaz en C del motor | `core/capi/` (`tallybridge.h`); la arma `core/build-lib.sh` |
+| App de Mac (ventana, barra de menú, IFB con LiveKit) | `mac/` (SwiftUI) |
+| App de Windows | Después (WinUI 3); hasta entonces Windows sigue con la 1.5.x |
+| Textos en inglés y español | Un solo catálogo, compartido por el motor y las dos apps |
