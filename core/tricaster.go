@@ -139,7 +139,7 @@ func (t *tricaster) Connect(ctx context.Context, cfg Config, s *Sink) error {
 	if version == "" {
 		version = "v1 API"
 	}
-	s.Log("TriCaster "+version+" ✓", "success", "", nil)
+	s.Log("TriCaster "+version+" ✓", "success", "logTricasterVersion", map[string]any{"version": version})
 	s.Device(device)
 
 	scenes := make([]Scene, n)
@@ -150,7 +150,7 @@ func (t *tricaster) Connect(ctx context.Context, cfg Config, s *Sink) error {
 		keys[i] = k
 	}
 	if m := s.Scenes(scenes, keys); m > 0 {
-		s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", m), "success", "", nil)
+		s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", m), "success", "logAutoMapped", map[string]any{"n": m})
 	}
 
 	t.refresh()
@@ -223,6 +223,7 @@ func (t *tricaster) refresh() {
 }
 
 func (t *tricaster) readLoop() {
+	defer t.s.Recover("tricaster.ws")
 	for {
 		t.readOnce()
 		t.mu.Lock()
@@ -255,7 +256,7 @@ func (t *tricaster) readOnce() {
 	}
 	if code != http.StatusOK {
 		if key == "tally" {
-			t.s.Log("TriCaster: sin diccionario `tally` — usando shortcut_states", "warn", "", nil)
+			t.s.Log("TriCaster: sin diccionario `tally` — usando shortcut_states", "warn", "logTricasterNoTally", nil)
 			t.useShortcutStates()
 			return
 		}
@@ -272,7 +273,7 @@ func (t *tricaster) readOnce() {
 	}
 	if !ok {
 		if key == "tally" {
-			t.s.Log("TriCaster: el diccionario `tally` no trae columnas — usando shortcut_states", "warn", "", nil)
+			t.s.Log("TriCaster: el diccionario `tally` no trae columnas — usando shortcut_states", "warn", "logTricasterNoColumns", nil)
 			t.useShortcutStates()
 			return
 		}
@@ -296,7 +297,7 @@ func (t *tricaster) fail(reason string) {
 	down := t.fails >= tricasterFailThreshold
 	t.mu.Unlock()
 	if down {
-		t.s.Log(fmt.Sprintf("TriCaster: %s — desconectando", reason), "warn", "", nil)
+		t.s.Log(fmt.Sprintf("TriCaster: %s — desconectando", reason), "warn", "logTricasterFail", map[string]any{"reason": reason})
 		t.Close()
 		t.s.Lost()
 	}
@@ -427,6 +428,7 @@ func (t *tricaster) setWS(st int) bool {
 // pollLoop: con el WebSocket abierto, el latido (Nuevo en la 2.0); caído, el sondeo de respaldo de
 // la 1.5. Mientras se abre por primera vez no lee nada, como la 1.5.
 func (t *tricaster) pollLoop() {
+	defer t.s.Recover("tricaster.poll")
 	for {
 		t.mu.Lock()
 		st := t.wsState
@@ -450,6 +452,7 @@ func (t *tricaster) pollLoop() {
 
 // wsLoop abre el WebSocket de avisos y lo vuelve a abrir si se cae (Nuevo en la 2.0).
 func (t *tricaster) wsLoop() {
+	defer t.s.Recover("tricaster.wsLoop")
 	defer t.hc.CloseIdleConnections()
 	lastErr := "" // un reintento que falla igual que el anterior no repite la línea
 	for {
@@ -465,7 +468,7 @@ func (t *tricaster) wsLoop() {
 		if err != nil {
 			if msg := err.Error(); msg != lastErr {
 				lastErr = msg
-				t.s.Log("TriCaster WS error: "+msg, "warn", "", nil)
+				t.s.Log("TriCaster WS error: "+msg, "warn", "logTricasterWsError", map[string]any{"error": msg})
 			}
 		} else {
 			lastErr = ""
@@ -477,7 +480,7 @@ func (t *tricaster) wsLoop() {
 			}
 			t.ws = c
 			t.mu.Unlock()
-			t.s.Log("TriCaster change_notifications WS conectado ✓", "success", "", nil)
+			t.s.Log("TriCaster change_notifications WS conectado ✓", "success", "logTricasterWsUp", nil)
 			t.setWS(tricasterWsUp)
 			err = t.wsRead(c)
 			t.mu.Lock()
@@ -489,7 +492,7 @@ func (t *tricaster) wsLoop() {
 				return
 			}
 			if !tricasterQuietClose(err) {
-				t.s.Log("TriCaster WS error: "+err.Error(), "warn", "", nil)
+				t.s.Log("TriCaster WS error: "+err.Error(), "warn", "logTricasterWsError", map[string]any{"error": err.Error()})
 			}
 		}
 		// Como la 1.5: durante PROBAR (sin reconexiones) no se sigue.
@@ -497,7 +500,7 @@ func (t *tricaster) wsLoop() {
 			return
 		}
 		if t.setWS(tricasterWsDown) {
-			t.s.Log("TriCaster WS cerrado — fallback a polling", "warn", "", nil)
+			t.s.Log("TriCaster WS cerrado — fallback a polling", "warn", "logTricasterWsDown", nil)
 		}
 		select {
 		case <-t.stop:

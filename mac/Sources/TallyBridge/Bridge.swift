@@ -73,6 +73,25 @@ enum Brand: String, CaseIterable, Identifiable {
     }
     var isSoftware: Bool { self == .obs || self == .vmix }
 
+    /// SWU-03: los modelos de cada marca bajo su logo (la 1.5: «Mini / SDI / TV Studio»…).
+    var models: String {
+        switch self {
+        case .obs, .vmix: t("ui.streamingSoftware")
+        case .atem: "Mini / SDI / TV Studio"
+        case .tricaster: "TC1 / TC2 Elite / Mini"
+        case .roland: "V-60HD / V-160HD / VR"
+        case .osee: "GoStream Deck / Duet"
+        case .rgblink: "mini / mini-pro"
+        case .avmatrix: "HVS / PVS / VS / MVS"
+        }
+    }
+
+    /// SWU-07 a SWU-14 y MAPU-02: las ayudas de la 1.5, por marca. Nil si la marca no tiene esa ayuda.
+    var hostHint: String { t("hint.\(rawValue).host") }
+    var portHint: String? { [.vmix, .rgblink, .roland, .tricaster].contains(self) ? t("hint.\(rawValue).port") : nil }
+    var inputsHint: String? { inputsField == nil ? nil : t("hint.\(rawValue).inputs") }
+    var mapHint: String { t("hint.\(rawValue).map") }
+
     var logo: NSImage? {
         guard let url = Bundle.main.url(forResource: rawValue, withExtension: "png", subdirectory: "brand") else { return nil }
         return NSImage(contentsOf: url)
@@ -323,11 +342,12 @@ final class Bridge {
     /// AUTO-DETECTAR de OBS (MAPU-07): «Camera 1», «CAM-2», «cámara #3».
     func autoDetectOBS() {
         var n = 0
-        let re = try! NSRegularExpression(pattern: #"(?:cam|camera|c[aá]mara)[\s\-_#]*([1-8])\b"#, options: [.caseInsensitive])
+        // La regla de la 1.5 (y de ObsAutoDetect en el motor): «cam», «camera» o «cámara» y un número.
+        let re = try! NSRegularExpression(pattern: #"(?:cam(?:era)?|cámara)[\s\-_#]*(\d+)"#, options: [.caseInsensitive])
         for s in scenes {
             let r = NSRange(s.name.startIndex..., in: s.name)
             if let m = re.firstMatch(in: s.name, range: r), let rr = Range(m.range(at: 1), in: s.name),
-               let cam = Int(s.name[rr]) {
+               let cam = Int(s.name[rr]), (1...8).contains(cam) {
                 setMapping(s.key, cam)
                 n += 1
             }

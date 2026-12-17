@@ -107,7 +107,7 @@ func (r *roland) Connect(ctx context.Context, cfg Config, s *Sink) error {
 	if err != nil {
 		return httpSwitcherConnectErr(s, "Roland", err)
 	}
-	s.Log(fmt.Sprintf("Roland respondió input 1 → %s ✓", status), "success", "", nil)
+	s.Log(fmt.Sprintf("Roland respondió input 1 → %s ✓", status), "success", "logRolandAnswered", map[string]any{"state": status})
 	s.Device("Roland Smart Tally") // Nuevo en la 2.0: PROBAR dice qué es (el nombre que usa BUSCAR)
 
 	scenes := make([]Scene, n)
@@ -118,7 +118,7 @@ func (r *roland) Connect(ctx context.Context, cfg Config, s *Sink) error {
 		keys[i] = k
 	}
 	if m := s.Scenes(scenes, keys); m > 0 {
-		s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", m), "success", "", nil)
+		s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", m), "success", "logAutoMapped", map[string]any{"n": m})
 	}
 
 	go r.loop() // el primer ciclo sale en el acto, sin esperar el intervalo
@@ -146,6 +146,7 @@ func (r *roland) isClosed() bool {
 // loop: el sondeo. Nuevo en la 2.0: un ciclo a la vez; el próximo empieza 250 ms después de que
 // empezó el anterior, o apenas termina si tardó más (en la 1.5, setInterval los superponía).
 func (r *roland) loop() {
+	defer r.s.Recover("roland.loop")
 	defer r.hc.CloseIdleConnections()
 	for {
 		start := time.Now()
@@ -176,6 +177,7 @@ func (r *roland) cycle() bool {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
+			defer r.s.Recover("roland.fetch")
 			if st, err := r.fetch(i, wait); err == nil {
 				out[i] = answer{st, true}
 			}
@@ -195,7 +197,8 @@ func (r *roland) cycle() bool {
 	if okCount == 0 {
 		r.fails++
 		if r.fails == rolandFailThreshold {
-			r.s.Log(fmt.Sprintf("Roland: %d ciclos sin respuesta — desconectado", rolandFailThreshold), "warn", "", nil)
+			r.s.Log(fmt.Sprintf("Roland: %d ciclos sin respuesta — desconectado", rolandFailThreshold), "warn", "logRolandNoAnswer",
+				map[string]any{"n": rolandFailThreshold})
 			r.Close()
 			r.s.Lost()
 			return false

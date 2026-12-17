@@ -118,8 +118,9 @@ func TestRolandConnectAndTally(t *testing.T) {
 	target := fmt.Sprintf("127.0.0.1:%d", sw.Port)
 	triRolCheckLog(t, logs.wait(t, "Conectando a Roland Smart Tally en "+target+" (8 entradas)…"), "info", "logConnecting",
 		map[string]any{"name": "Roland Smart Tally", "target": target})
-	triRolCheckLog(t, logs.wait(t, "Roland respondió input 1 → onair ✓"), "success", "", nil)
-	triRolCheckLog(t, logs.wait(t, "Auto-mapeados 8 inputs → cámaras"), "success", "", nil)
+	triRolCheckLog(t, logs.wait(t, "Roland respondió input 1 → onair ✓"), "success", "logRolandAnswered",
+		map[string]any{"state": "onair"})
+	triRolCheckLog(t, logs.wait(t, "Auto-mapeados 8 inputs → cámaras"), "success", "logAutoMapped", map[string]any{"n": 8})
 
 	st := e.Status()
 	scenes := st["scenes"].([]Scene)
@@ -246,7 +247,8 @@ func TestRolandLostAndReconnect(t *testing.T) {
 	tc.reset()
 	sw.SetSilent(true)
 	tc.waitPosts(t, "clear [1 2]")
-	triRolCheckLog(t, logs.wait(t, "Roland: 5 ciclos sin respuesta — desconectado"), "warn", "", nil)
+	triRolCheckLog(t, logs.wait(t, "Roland: 5 ciclos sin respuesta — desconectado"), "warn", "logRolandNoAnswer",
+		map[string]any{"n": 5})
 	waitFor(t, "desconectado", func() bool { return !e.IsConnected() })
 	// Mientras no contesta, cada reintento falla por tiempo.
 	logs.wait(t, "Reconexión fallida: Roland: timeout")

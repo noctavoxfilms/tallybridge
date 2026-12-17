@@ -49,9 +49,9 @@ func TestTricasterConnectAndTally(t *testing.T) {
 	target := fmt.Sprintf("127.0.0.1:%d", sw.Port)
 	triRolCheckLog(t, logs.wait(t, "Conectando a TriCaster en "+target+" (8 entradas)…"), "info", "logConnecting",
 		map[string]any{"name": "TriCaster", "target": target})
-	triRolCheckLog(t, logs.wait(t, "TriCaster 8-2 ✓"), "success", "", nil)
-	triRolCheckLog(t, logs.wait(t, "Auto-mapeados 8 inputs → cámaras"), "success", "", nil)
-	triRolCheckLog(t, logs.wait(t, "TriCaster change_notifications WS conectado ✓"), "success", "", nil)
+	triRolCheckLog(t, logs.wait(t, "TriCaster 8-2 ✓"), "success", "logTricasterVersion", map[string]any{"version": "8-2"})
+	triRolCheckLog(t, logs.wait(t, "Auto-mapeados 8 inputs → cámaras"), "success", "logAutoMapped", map[string]any{"n": 8})
+	triRolCheckLog(t, logs.wait(t, "TriCaster change_notifications WS conectado ✓"), "success", "logTricasterWsUp", nil)
 
 	scenes := e.Status()["scenes"].([]Scene)
 	if len(scenes) != 8 || scenes[0] != (Scene{"input_1", "Input 1"}) {
@@ -100,7 +100,7 @@ func TestTricasterShortcutStates(t *testing.T) {
 	e := newTestEngine(t, tc.URL)
 	logs := &triRolLogs{e: e}
 	connectTricaster(t, e, sw, 8)
-	triRolCheckLog(t, logs.wait(t, "TriCaster: sin diccionario `tally` — usando shortcut_states"), "warn", "", nil)
+	triRolCheckLog(t, logs.wait(t, "TriCaster: sin diccionario `tally` — usando shortcut_states"), "warn", "logTricasterNoTally", nil)
 	// INPUT10 no tiene cámara: el PVW queda vacío y no hay nada que apagar.
 	tc.waitPosts(t, "program [1 2]")
 	if sw.Requests("tally") != 1 {
@@ -159,7 +159,7 @@ func TestTricasterWebSocketFallbackAndReopen(t *testing.T) {
 
 	sw.SetNoWS(true)
 	sw.DropWS()
-	triRolCheckLog(t, logs.wait(t, "TriCaster WS cerrado — fallback a polling"), "warn", "", nil)
+	triRolCheckLog(t, logs.wait(t, "TriCaster WS cerrado — fallback a polling"), "warn", "logTricasterWsDown", nil)
 	// Sin avisos: el cambio llega por el sondeo.
 	tc.reset()
 	sw.SetTallyQuiet([]int{2}, []int{3})
@@ -205,7 +205,8 @@ func TestTricasterKeepaliveAndTimeout(t *testing.T) {
 	tc.reset()
 	sw.SetHang(true)
 	tc.waitPosts(t, "clear [1 2]")
-	triRolCheckLog(t, logs.wait(t, "TriCaster: timeout — desconectando"), "warn", "", nil)
+	triRolCheckLog(t, logs.wait(t, "TriCaster: timeout — desconectando"), "warn", "logTricasterFail",
+		map[string]any{"reason": "timeout"})
 	waitFor(t, "desconectado", func() bool { return !e.IsConnected() })
 	waitFor(t, "WebSocket viejo cerrado", func() bool { return sw.WSClients() == 0 })
 	logs.wait(t, "Reconexión fallida: TriCaster: timeout")
@@ -232,7 +233,8 @@ func TestTricasterHTTPErrors(t *testing.T) {
 	tc.reset()
 	sw.SetDictStatus(500)
 	logs.wait(t, "TriCaster: sin diccionario `tally` — usando shortcut_states")
-	triRolCheckLog(t, logs.wait(t, "TriCaster: HTTP 500 — desconectando"), "warn", "", nil)
+	triRolCheckLog(t, logs.wait(t, "TriCaster: HTTP 500 — desconectando"), "warn", "logTricasterFail",
+		map[string]any{"reason": "HTTP 500"})
 	tc.waitPosts(t, "clear [1]")
 	// Al reconectar vuelve a probar `tally`.
 	sw.SetDictStatus(0)

@@ -5,10 +5,13 @@ package core
 // claves: la 2.0 toma la configuración de la 1.5 sin pasos, y se puede volver a la 1.5 sin perder nada.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -184,6 +187,73 @@ type saved struct {
 	Config  Config              `json:"config"`
 	Mapping map[string]int      `json:"mapping"`
 	History map[string][]string `json:"history"`
+	// Nuevo en la 2.0 (CFG-03): lo que el archivo trae y este motor no usa se devuelve tal cual al
+	// guardar, como hace la 1.5 con Object.assign (la opción escondida logCommands, o lo que escriba una
+	// versión más nueva). extra: claves de arriba fuera de config, mapping y history; extraConfig: claves
+	// de config que no son campos de Config.
+	extra, extraConfig map[string]json.RawMessage
+}
+
+// configKeys: las claves de Config, en minúsculas (encoding/json las empareja sin distinguir mayúsculas).
+var configKeys = func() map[string]bool {
+	var m map[string]json.RawMessage
+	b, _ := json.Marshal(Config{})
+	_ = json.Unmarshal(b, &m)
+	out := map[string]bool{}
+	for k := range m {
+		out[strings.ToLower(k)] = true
+	}
+	return out
+}()
+
+// unknownKeys: las claves del objeto JSON b que no están en known (en minúsculas), con su valor.
+// skip: claves que se descartan a propósito.
+func unknownKeys(b []byte, known map[string]bool, skip ...string) map[string]json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	var out map[string]json.RawMessage
+	for k, v := range m {
+		lk := strings.ToLower(k)
+		if known[lk] || slices.Contains(skip, lk) {
+			continue
+		}
+		if out == nil {
+			out = map[string]json.RawMessage{}
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// withExtras agrega a un objeto JSON compacto las claves de extra, en orden alfabético.
+func withExtras(obj []byte, extra map[string]json.RawMessage) []byte {
+	if len(extra) == 0 || len(obj) < 2 || obj[len(obj)-1] != '}' {
+		return obj
+	}
+	keys := make([]string, 0, len(extra))
+	for k := range extra {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := append([]byte(nil), obj[:len(obj)-1]...)
+	empty := len(bytes.TrimSpace(out)) == 1 // «{»
+	for _, k := range keys {
+		v := extra[k]
+		if !json.Valid(v) {
+			continue
+		}
+		kb, _ := json.Marshal(k)
+		if !empty {
+			out = append(out, ',')
+		}
+		empty = false
+		out = append(out, kb...)
+		out = append(out, ':')
+		out = append(out, v...)
+	}
+	return append(out, '}')
 }
 
 // ConfigPath: dónde vive el archivo de la 1.5 empaquetada (Electron): $APPDATA o $HOME, más .tallybridge.
@@ -213,11 +283,15 @@ func loadSaved(path string) (saved, error) {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return s, err
 	}
+	s.extra = unknownKeys(b, map[string]bool{"config": true, "mapping": true, "history": true})
 	// Object.assign: lo que trae el archivo pisa los valores de fábrica; lo que falta los conserva.
 	if len(raw.Config) > 0 {
 		if err := json.Unmarshal(raw.Config, &s.Config); err != nil {
 			return s, err
 		}
+		// ifbUrl se descarta como en la 1.5 (loadSaved de bridge.js): una vista previa vieja la
+		// guardaba, y era un segundo destino arbitrario para la clave del evento.
+		s.extraConfig = unknownKeys(raw.Config, configKeys, "ifburl")
 	}
 	for k, v := range raw.Mapping {
 		s.Mapping[k] = int(v)
@@ -245,10 +319,23 @@ func (s saved) save(path string) error {
 	if out.History == nil {
 		out.History = map[string][]string{}
 	}
-	b, err := json.MarshalIndent(out, "", "  ")
+	cfg, err := json.Marshal(out.Config)
 	if err != nil {
 		return err
 	}
+	top, err := json.Marshal(struct {
+		Config  json.RawMessage     `json:"config"`
+		Mapping map[string]int      `json:"mapping"`
+		History map[string][]string `json:"history"`
+	}{withExtras(cfg, s.extraConfig), out.Mapping, out.History})
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, withExtras(top, s.extra), "", "  "); err != nil {
+		return err
+	}
+	b := buf.Bytes()
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err

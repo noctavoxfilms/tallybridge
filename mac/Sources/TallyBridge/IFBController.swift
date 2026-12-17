@@ -8,7 +8,9 @@
 // - D-05, D-06, D-24: los errores dicen qué pasó, en el idioma de la app.
 // - D-16: la entrada se recuerda por su UID; si no está conectada, no se elige otra.
 // - D-17: «RECONECTANDO» mientras LiveKit reintenta; el fin del evento se distingue de una caída (D-18).
-// - D-19: un Talent que entra después de iniciar se autoriza solo (se pide la lista de nuevo).
+// - D-19 (Javier, 17 dic 2026): la lista de Talent se pide sola, sin botón: cuando entra uno desconocido
+//   y cada 30 s, así que uno quitado del evento deja de oír en ese plazo. Si el pedido falla, va al registro.
+// - D-29 (Javier, 17 dic 2026): el programa es opcional; sin entrada, o sin permiso de micrófono, sale el Cue.
 
 import AppKit
 import Foundation
@@ -36,8 +38,13 @@ final class IFBController {
         case connectionLost(Date?)    // se cayó la sala (a esa hora) o no se pudo conectar; se reintenta
         case eventEnded               // TallyComm borró la sala al terminar el evento
         case failed(String)           // no pudo iniciar
+        case micDenied                // sin permiso de micrófono: la ruta sigue, el Talent oye solo el Cue
     }
-    enum CueStatus: Equatable { case off, standby, connected(String), speaking(String) }
+    /// IFBST-28 a IFBST-30 y CUE-06: conectando a la sala del Cue, sondeo fallido, en espera, Director
+    /// eligido pero su pista todavía no llega, conectado, hablando.
+    enum CueStatus: Equatable {
+        case off, connecting, unavailable, standby, directorConnecting(String), connected(String), speaking(String)
+    }
 
     private(set) var phase: Phase = .off
     private(set) var problem: Problem?
@@ -68,7 +75,13 @@ final class IFBController {
     // Audio
     @ObservationIgnored private var graph: IFBAudioGraph?
     @ObservationIgnored private var capture: AudioCapture?
-    @ObservationIgnored private var meterVisible = false
+    /// Cuántas vistas muestran el medidor (la ventana y, al cambiar de idioma, la vista nueva antes de
+    /// que se vaya la vieja): un contador, para que el orden de onAppear/onDisappear no importe.
+    @ObservationIgnored private var meterViewers = 0
+    private var meterVisible: Bool { meterViewers > 0 }
+    /// La entrada se abre si el medidor está a la vista o si la ruta está encendida (aunque la ventana esté
+    /// cerrada: arranque solo, reintentos).
+    private var needsCapture: Bool { meterVisible || phase != .off }
     @ObservationIgnored private var levelTimer: Timer?
     @ObservationIgnored private var deviceWatcher: AudioDeviceWatcher?
     @ObservationIgnored private var monitorOut: MonitorOutput?
@@ -80,6 +93,10 @@ final class IFBController {
     @ObservationIgnored private var allowed: Set<String> = []
     @ObservationIgnored private var stopping = false
     @ObservationIgnored private var lastTalentRefresh = Date.distantPast
+    /// D-19 (Javier, 17 dic 2026): la lista de Talent se vuelve a pedir sola cada 30 s, sin botón.
+    @ObservationIgnored private var talentTask: Task<Void, Never>?
+    @ObservationIgnored private var talentRefreshFailed = false
+    @ObservationIgnored private var cueUnavailableLogged = false
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var autoTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -143,6 +160,7 @@ final class IFBController {
         showInputs = false
         if case .failed = problem { problem = nil }
         if case .inputLost = problem { problem = nil }
+        if case .micDenied = problem { problem = nil }
         stopCapture()
         graph?.program.reset()
     }
@@ -163,23 +181,24 @@ final class IFBController {
             Bridge.shared.addLocal("logIfbInputBack", ["input": choice?.name ?? ""], "success")
             problem = nil
             restartCapture()
-        } else if capture == nil, meterVisible || publishing {
+        } else if capture == nil, needsCapture {
             restartCapture()
         }
     }
 
     /// La columna del IFB está a la vista: el medidor de programa se mueve aunque el IFB esté apagado.
     func setMeterVisible(_ v: Bool) {
-        meterVisible = v
-        if v { restartCapture() } else if !publishing { stopCapture() }
+        meterViewers = max(0, meterViewers + (v ? 1 : -1))
+        // Con la ruta al aire la entrada ya está abierta: no se reabre (cortaría el programa un instante).
+        if meterVisible { if capture == nil { restartCapture() } } else if !needsCapture { stopCapture() }
         updateTimer()
     }
 
     private func restartCapture() {
         stopCapture()
-        guard let c = choice, currentOption != nil, meterVisible || publishing else { return }
+        guard let c = choice, currentOption != nil, needsCapture else { return }
         guard AudioCapture.permission == .authorized else {
-            if AudioCapture.permission == .notDetermined && (meterVisible || publishing) {
+            if AudioCapture.permission == .notDetermined && needsCapture {
                 Task { if await AudioCapture.ensurePermission() { self.restartCapture() } }
             }
             return
@@ -212,6 +231,12 @@ final class IFBController {
     }
 
     func retryInput() {
+        if case .micDenied = problem {
+            guard AudioCapture.permission == .authorized else { NSWorkspace.shared.open(IFBColumn.micSettings); return }
+            problem = nil
+            restartCapture()
+            return
+        }
         refreshInputs()
         if case .inputLost = problem, currentOption == nil { showInputs = true; return }
         if case .inputLost = problem { problem = nil }
@@ -287,10 +312,11 @@ final class IFBController {
     }
 
     private func run(_ c: InputChoice?, gen: Int, auto: Bool) async {
-        // El permiso de micrófono solo hace falta para leer una entrada de programa.
-        if c != nil {
-            guard await AudioCapture.ensurePermission() else { return fail(t("ui.ifbMicDenied"), gen) }
-        }
+        // El permiso de micrófono solo hace falta para leer una entrada de programa. Sin él, el IFB sale
+        // igual con el Cue (D-29) y una franja lo explica.
+        var micDenied = false
+        if c != nil, !(await AudioCapture.ensurePermission()) { micDenied = true }
+        guard gen == generation else { return }
 
         // 1. Token del retorno (TOK-04 a TOK-06).
         guard let grant = await grantReturn(refresh: false), gen == generation else { return }
@@ -321,13 +347,14 @@ final class IFBController {
         wire(events, gen: gen)
         do {
             try await r.connect(url: grant.url, token: grant.token,
-                                connectOptions: ConnectOptions(autoSubscribe: false),
+                                connectOptions: IFBNames.connectOptions,
                                 roomOptions: RoomOptions(defaultAudioCaptureOptions: .noProcessing, adaptiveStream: false, dynacast: false))
         } catch {
             return retryLater(t("ifbErrLiveKit", ["detail": error.localizedDescription]), gen)
         }
         guard gen == generation else { return }
         await applyPermissions()
+        guard gen == generation else { return }
 
         // 4. La entrada (IFB-25).
         step(.opening)
@@ -353,7 +380,11 @@ final class IFBController {
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "IFB para Talent")
         updateTimer()
         updateListeners()
-        if let c {
+        startTalentRefresh(gen: gen)
+        if let c, micDenied {
+            problem = .micDenied
+            Bridge.shared.addLocal("logIfbMicDenied", ["input": c.name], "warn")
+        } else if let c {
             Bridge.shared.addLocal("logIfbStarted", ["input": c.name], "success")
             // La entrada elegida no abrió (desenchufada o con error): el Cue sigue llegando, y la entrada
             // se reabre sola cuando vuelva (D-01).
@@ -427,7 +458,10 @@ final class IFBController {
         autoTask?.cancel()
         wantOn = false
         waitingForEvent = false
-        if case .connectionLost = problem { problem = nil }
+        switch problem {
+        case .connectionLost, .inputLost, .micDenied: problem = nil
+        default: break
+        }
         Task {
             await release()
             Bridge.shared.addLocal("logIfbStopped", [:], "info")
@@ -440,6 +474,7 @@ final class IFBController {
         stopping = true
         if !keep { phase = .off }
         setListening(false)
+        talentTask?.cancel(); talentTask = nil
         let r = room, link = cue
         room = nil; roomEvents = nil; publication = nil; cue = nil; allowed = []
         listeners = []
@@ -479,8 +514,14 @@ final class IFBController {
             guard let self, gen == self.generation, !self.stopping, self.room != nil else { return }
             self.generation += 1
             let ended = err?.type == .roomDeleted
-            Bridge.shared.addLocal(ended ? "ui.ifbEventEndedStripe" : "logIfbLost", [:], ended ? "info" : "error")
-            if let e = err, !ended { Bridge.shared.addLocal("logIfbFailed", ["detail": e.localizedDescription], "warn") }
+            // Una sola línea con el motivo: antes salía además «El IFB no pudo iniciar», que confundía (ya estaba al aire).
+            if ended {
+                Bridge.shared.addLocal("ui.ifbEventEndedStripe", [:], "info")
+            } else if let e = err {
+                Bridge.shared.addLocal("logIfbLostDetail", ["detail": e.localizedDescription], "error")
+            } else {
+                Bridge.shared.addLocal("logIfbLost", [:], "error")
+            }
             let gen2 = self.generation
             if ended {
                 // El evento terminó: no insistir; con el arranque solo, esperar el próximo.
@@ -524,8 +565,38 @@ final class IFBController {
             return id.hasSuffix(IFBNames.talentSuffix) && !allowed.contains(id)
         }
         if unknown, Date().timeIntervalSince(lastTalentRefresh) > 10 {
-            lastTalentRefresh = Date()
-            if let g = await grantReturn(refresh: true), g.ok { allowed = Set(g.talent) }
+            await refreshTalent()
+        } else {
+            await applyPermissions()
+            updateListeners()
+        }
+    }
+
+    /// D-19: cada 30 s mientras la ruta está al aire. Un Talent quitado del evento deja de oír en ese plazo
+    /// (LiveKit le retira el permiso); uno agregado puede oír sin esperar.
+    private func startTalentRefresh(gen: Int) {
+        talentTask?.cancel()
+        talentRefreshFailed = false
+        talentTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard let self, !Task.isCancelled, gen == self.generation, self.publishing else { return }
+                await self.refreshTalent()
+            }
+        }
+    }
+
+    private func refreshTalent() async {
+        lastTalentRefresh = Date()
+        let gen = generation
+        guard let g = await grantReturn(refresh: true), gen == generation, room != nil else { return }
+        if g.ok {
+            allowed = Set(g.talent)
+            if talentRefreshFailed { talentRefreshFailed = false; Bridge.shared.addLocal("logIfbTalentRefreshOk", [:], "success") }
+        } else if !talentRefreshFailed {
+            // IFBST-17: la falla se ve en el registro (una vez por serie, para no llenarlo).
+            talentRefreshFailed = true
+            Bridge.shared.addLocal("logIfbTalentRefreshFail", ["detail": g.message], "warn")
         }
         await applyPermissions()
         updateListeners()
@@ -548,17 +619,31 @@ final class IFBController {
     private func updateCueStatus() {
         guard publishing, let link = cue else { cueStatus = .off; return }
         let new: CueStatus
-        if !link.connected { new = .off }
+        if let err = link.leaseError { new = .unavailable; logCueUnavailable(err) }
+        else if !link.connected { new = .connecting }
         else if let d = link.director {
             let name = IFBNames.display(d, suffix: IFBNames.directorSuffix)
-            new = link.mixed ? (levels.cueVoice ? .speaking(name) : .connected(name)) : .connected(name)
+            new = link.mixed ? (levels.cueVoice ? .speaking(name) : .connected(name)) : .directorConnecting(name)
         } else { new = .standby }
+        if link.leaseError == nil, cueUnavailableLogged {
+            cueUnavailableLogged = false
+            Bridge.shared.addLocal("logIfbCueBack", [:], "success")
+        }
         if new != cueStatus {
-            if case .speaking = new {} else if case .connected(let n) = new, cueStatus == .standby {
+            if case .directorConnecting(let n) = new, cueStatus == .standby {
+                Bridge.shared.addLocal("logIfbCueDirector", ["name": n], "info")
+            } else if case .connected(let n) = new, cueStatus == .standby {
                 Bridge.shared.addLocal("logIfbCueDirector", ["name": n], "info")
             }
             cueStatus = new
         }
+    }
+
+    /// CUE-06: el sondeo del lease falló; una vez por serie en el registro.
+    private func logCueUnavailable(_ detail: String) {
+        guard !cueUnavailableLogged else { return }
+        cueUnavailableLogged = true
+        Bridge.shared.addLocal("logIfbCueUnavailable", ["detail": detail], "warn")
     }
 
     // MARK: - Escuchar
@@ -581,6 +666,11 @@ final class IFBController {
 }
 
 enum IFBNames {
+    /// AnexoB-43: 15 s para la señalización y el enlace, como la 1.5 (el SDK de Swift trae 10 s).
+    static var connectOptions: ConnectOptions {
+        ConnectOptions(autoSubscribe: false, socketConnectTimeoutInterval: 15, primaryTransportConnectTimeout: 15,
+                       publisherTransportConnectTimeout: 15)
+    }
     static let returnTrack = "ifb-program-minus"
     static let cueTrack = "ifb-director-cue"
     static let talentSuffix = "-talent-ifb"

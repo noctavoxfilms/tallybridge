@@ -15,19 +15,24 @@ type fakeIFB struct {
 	mu    sync.Mutex
 	reply map[string]func(w http.ResponseWriter)
 	seen  []string // ruta, sala y clave de cada pedido
+	// onBody: si está, recibe el cuerpo entero de cada pedido.
+	onBody func(path string, body map[string]any)
 }
 
 func newFakeIFB(t *testing.T) (*fakeIFB, string) {
 	f := &fakeIFB{reply: map[string]func(http.ResponseWriter){}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Room string `json:"room"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&body)
+		var all map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&all)
+		room, _ := all["room"].(string)
 		f.mu.Lock()
-		f.seen = append(f.seen, r.URL.Path+" "+body.Room+" "+r.Header.Get("x-tallycomm-key"))
+		f.seen = append(f.seen, r.URL.Path+" "+room+" "+r.Header.Get("x-tallycomm-key"))
 		h := f.reply[r.URL.Path]
+		onBody := f.onBody
 		f.mu.Unlock()
+		if onBody != nil {
+			onBody(r.URL.Path, all)
+		}
 		if h == nil {
 			w.WriteHeader(404)
 			return

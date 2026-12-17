@@ -4,8 +4,8 @@ package core
 // y con cada error traducido a una clave del catálogo. El audio y las salas de LiveKit viven en cada app
 // (SDK de LiveKit para Swift en Mac; para C++ en Windows): acá solo lo que las dos comparten.
 //
-// Las llamadas de la 1.5 (ifbToken, ifbCueToken, ifbCueState, que devuelven la respuesta cruda) siguen
-// en engine.go para las pruebas de paridad; la app nativa usa estas.
+// Las llamadas de la 1.5 (ifbToken, ifbCueToken, ifbCueState, que devolvían la respuesta cruda con
+// textos en español) se quitaron el 17 dic 2026: ninguna app las usaba.
 
 import (
 	"encoding/json"
@@ -98,7 +98,7 @@ func (e *Engine) ifbRequest(path string) ([]byte, IFBError) {
 	case !validBase(base):
 		return nil, ifbFail("ifbErrBadURL", 0, "", nil)
 	}
-	r, timeout, err := e.postJSON(base+path, apiKey, room, "")
+	r, timeout, err := e.postJSON(base+path, apiKey, room)
 	if err != nil {
 		if timeout {
 			return nil, ifbFail("ifbErrTimeout", 0, err.Error(), nil)

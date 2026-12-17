@@ -90,9 +90,22 @@ func (e *Engine) runTally(ctx context.Context) {
 		if r == nil {
 			return
 		}
-		e.postNow(r)
+		e.postSafe(r)
 		close(r.done)
 	}
+}
+
+// postSafe: un panic al enviar no frena la cola (C1-15): se anota, se apaga el tally y la conexión
+// queda desconectada con el error (recover.go). Los pedidos que siguen se envían igual.
+func (e *Engine) postSafe(r *tallyReq) {
+	defer e.guard("tally")
+	e.postNow(r)
+}
+
+// resyncSafe: resync desde su temporizador, con la misma protección.
+func (e *Engine) resyncSafe() {
+	defer e.guard("tally.resync")
+	e.resync()
 }
 
 // enqueue arma el pedido con el destino de ahora. Con el lock del motor tomado.
@@ -124,9 +137,13 @@ func (e *Engine) sendCamerasLocked(cams []int, bus string) <-chan struct{} {
 	return e.enqueueLocked(cams, false, bus, camsLabel(cams)+" "+strings.ToUpper(bus))
 }
 
-func camsLabel(cams []int) string {
+func camsLabel(cams []int) string { return camsLabelOr(cams, "ninguna") }
+
+// camsLabelOr: con otra palabra para «ninguna». El registro traducido usa «—» (el texto del motor
+// sigue siendo el de la 1.5).
+func camsLabelOr(cams []int, none string) string {
 	if len(cams) == 0 {
-		return "ninguna"
+		return none
 	}
 	parts := make([]string, len(cams))
 	for i, c := range cams {
@@ -170,11 +187,20 @@ func (e *Engine) postNow(r *tallyReq) {
 		res, err = e.httpc.Do(req)
 	}
 	label := r.label
+	// La clave del registro: una por resultado, con «(reintento)» aparte para traducirlo.
+	key := func(first, retry string) string {
+		if r.retry {
+			return retry
+		}
+		return first
+	}
+	params := map[string]any{"label": r.paramLabel()}
 	if r.retry {
 		label += " (reintento)"
 	}
 	if err != nil {
-		e.log(fmt.Sprintf("TALLY %s → %s", label, err.Error()), "error", "", nil)
+		params["error"] = err.Error()
+		e.log(fmt.Sprintf("TALLY %s → %s", label, err.Error()), "error", key("logTallyNetFail", "logTallyRetryNetFail"), params)
 		e.emit("tally", withFields(body, map[string]any{"ok": false, "error": err.Error()}))
 		e.tallyFailed(r)
 		return
@@ -183,20 +209,29 @@ func (e *Engine) postNow(r *tallyReq) {
 	res.Body.Close()
 	ok := res.StatusCode >= 200 && res.StatusCode < 300
 	if ok {
-		e.log(fmt.Sprintf("TALLY %s → ✓ OK", label), "success", "", nil)
+		e.log(fmt.Sprintf("TALLY %s → ✓ OK", label), "success", key("logTallyOk", "logTallyRetryOk"), params)
 		e.tallyOK(r)
 	} else {
-		st := fmt.Sprintf("HTTP %d", res.StatusCode)
+		st, k := fmt.Sprintf("HTTP %d", res.StatusCode), key("logTallyHttp", "logTallyRetryHttp")
 		if res.StatusCode == 401 {
-			st = "401 UNAUTHORIZED — revisa API Key"
+			st, k = "401 UNAUTHORIZED — revisa API Key", key("logTallyUnauthorized", "logTallyRetryUnauthorized")
 		}
-		e.log(fmt.Sprintf("TALLY %s → Error %s", label, st), "error", "", nil)
+		params["status"] = res.StatusCode
+		e.log(fmt.Sprintf("TALLY %s → Error %s", label, st), "error", k, params)
 		// 429 y 5xx son pasajeros: se reintenta. 400/401/403/404 no se arreglan reintentando.
 		if res.StatusCode == 429 || res.StatusCode >= 500 {
 			e.tallyFailed(r)
 		}
 	}
 	e.emit("tally", withFields(body, map[string]any{"ok": ok, "status": res.StatusCode}))
+}
+
+// paramLabel: el pedido para el registro traducido («cam1+2 PROGRAM», o «— PROGRAM» sin cámaras).
+func (r *tallyReq) paramLabel() string {
+	if r.single || len(r.cams) > 0 {
+		return r.label
+	}
+	return camsLabelOr(nil, "—") + " " + strings.ToUpper(r.bus)
 }
 
 func withFields(a, b map[string]any) map[string]any {
@@ -238,7 +273,7 @@ func (e *Engine) tallyFailed(r *tallyReq) {
 			e.resyncDelay = 15 * time.Second
 		}
 	}
-	e.resyncTimer = time.AfterFunc(e.resyncDelay, e.resync)
+	e.resyncTimer = time.AfterFunc(e.resyncDelay, e.resyncSafe)
 }
 
 // tallyOK: un reenvío que llegó borra la duda de ese destino.
@@ -266,7 +301,7 @@ func (e *Engine) resync() {
 		return
 	}
 	if !e.tq.empty() { // hay pedidos en camino: esperar a que terminen
-		e.resyncTimer = time.AfterFunc(time.Second, e.resync)
+		e.resyncTimer = time.AfterFunc(time.Second, e.resyncSafe)
 		return
 	}
 	cur := dest{room: e.cfg.TallyRoom, url: e.cfg.TallyURL, key: e.cfg.TallyAPIKey}

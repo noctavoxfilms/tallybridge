@@ -59,6 +59,32 @@ func rgbAvmFindLog(t *testing.T, logs []LogEntry, msg string) LogEntry {
 	return LogEntry{}
 }
 
+// rgbStopsSending: el driver dejó de mandar. Un sondeo que salió justo antes de cerrar el socket puede
+// llegar al simulador después de contar (el test fallaba de a ratos por eso): primero se espera un
+// rato sin paquetes, tres intervalos de sondeo, y después se confirma que no llega nada más. Si siguiera
+// sondeando, nunca habría tres intervalos en silencio.
+func rgbStopsSending(t *testing.T, sw *sim.RGBlink, what string) {
+	t.Helper()
+	window := 3 * rgblinkPoll.get()
+	deadline := time.Now().Add(2 * time.Second)
+	n := len(sw.Received())
+	for {
+		time.Sleep(window)
+		m := len(sw.Received())
+		if m == n {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(what)
+		}
+		n = m
+	}
+	time.Sleep(200 * time.Millisecond)
+	if len(sw.Received()) != n {
+		t.Fatal(what)
+	}
+}
+
 func rgbAvmParams(l LogEntry) string {
 	if l.Params == nil {
 		return ""
@@ -104,9 +130,15 @@ func TestRGBlinkConnectAndTally(t *testing.T) {
 	if l.Key != "logConnecting" || rgbAvmParams(l) != `{"name":"RGBlink mini","target":"`+target+`"}` {
 		t.Fatalf("línea de conexión: %+v", l)
 	}
-	rgbAvmFindLog(t, logs, "UDP socket abierto")
-	rgbAvmFindLog(t, logs, "Handshake → <T00006866010000CF>")
-	if l := rgbAvmFindLog(t, logs, "RGBlink mini respondió desde "+target+" ✓"); l.Type != "success" || l.Key != "" {
+	if l := rgbAvmFindLog(t, logs, "UDP socket abierto"); l.Key != "logUdpOpen" {
+		t.Fatalf("socket: %+v", l)
+	}
+	if l := rgbAvmFindLog(t, logs, "Handshake → <T00006866010000CF>"); l.Key != "logHandshake" ||
+		rgbAvmParams(l) != `{"cmd":"\u003cT00006866010000CF\u003e"}` {
+		t.Fatalf("saludo: %+v %s", l, rgbAvmParams(l))
+	}
+	if l := rgbAvmFindLog(t, logs, "RGBlink mini respondió desde "+target+" ✓"); l.Type != "success" || l.Key != "logAnsweredFrom" ||
+		rgbAvmParams(l) != `{"from":"`+target+`","name":"RGBlink mini"}` {
 		t.Fatalf("respondió: %+v", l)
 	}
 	if l := rgbAvmFindLog(t, logs, "Auto-mapeados 4 inputs → cámaras"); l.Key != "logAutoMapped" || rgbAvmParams(l) != `{"n":4}` {
@@ -146,11 +178,7 @@ func TestRGBlinkConnectAndTally(t *testing.T) {
 	if e.IsConnected() {
 		t.Fatal("sigue conectado")
 	}
-	n := len(sw.Received())
-	time.Sleep(200 * time.Millisecond)
-	if len(sw.Received()) != n {
-		t.Fatal("sigue sondeando después de desconectar")
-	}
+	rgbStopsSending(t, sw, "sigue sondeando después de desconectar")
 }
 
 // Nuevo en la 2.0: sin respuesta del equipo no queda «conectado» (la 1.5 sí, a los 4 s).
@@ -173,11 +201,7 @@ func TestRGBlinkNoAnswer(t *testing.T) {
 		t.Fatalf("estado: error=%v connecting=%v", st["error"], st["connecting"])
 	}
 	// El socket se cerró: no sigue sondeando.
-	n := len(sw.Received())
-	time.Sleep(200 * time.Millisecond)
-	if len(sw.Received()) != n {
-		t.Fatal("sigue sondeando después de fallar")
-	}
+	rgbStopsSending(t, sw, "sigue sondeando después de fallar")
 	if len(tc.got()) != 0 {
 		t.Fatalf("mandó tally: %v", tc.got())
 	}

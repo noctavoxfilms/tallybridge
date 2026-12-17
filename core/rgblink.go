@@ -97,7 +97,7 @@ func (r *rgblink) send(cmd string) error {
 	}
 	_, err := conn.WriteToUDP([]byte(cmd), dst)
 	if err != nil {
-		r.s.Log("RGBlink send error: "+err.Error(), "warn", "", nil)
+		r.s.Log("RGBlink send error: "+err.Error(), "warn", "logSendError", map[string]any{"name": "RGBlink", "error": err.Error()})
 	}
 	// La 1.5 registraba además cada comando («RGBlink → …») si el archivo de configuración traía a
 	// mano la clave oculta logCommands. La 2.0 no la lee: Config no tiene ese campo.
@@ -142,19 +142,19 @@ func (r *rgblink) Connect(ctx context.Context, cfg Config, s *Sink) error {
 	r.sn = 0
 	r.mu.Unlock()
 	go r.read(conn)
-	s.Log("UDP socket abierto", "info", "", nil)
+	s.Log("UDP socket abierto", "info", "logUdpOpen", nil)
 
 	// Saludo: comando de conexión 68/66/01. Se registra antes de mandarlo; en la 1.5 el error de envío
 	// llegaba después, así que el orden del registro es el mismo.
 	hello := r.command("68", "66", "01", "00", "00")
-	s.Log("Handshake → "+hello, "info", "", nil)
+	s.Log("Handshake → "+hello, "info", "logHandshake", map[string]any{"cmd": hello})
 	// Nuevo en la 2.0: si la dirección no existe o el saludo no sale (por ejemplo, macOS sin permiso
 	// de Red local da EHOSTUNREACH en el acto), CONECTAR falla ya con ese error. En la 1.5 solo quedaba
 	// en el registro («RGBlink send error: …») y a los 4 s se daba por conectada igual. Así PROBAR
 	// también puede avisar del permiso de Red local.
 	dst, err := net.ResolveUDPAddr("udp4", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
-		s.Log("RGBlink send error: "+err.Error(), "warn", "", nil)
+		s.Log("RGBlink send error: "+err.Error(), "warn", "logSendError", map[string]any{"name": "RGBlink", "error": err.Error()})
 		r.Close()
 		return err
 	}
@@ -204,6 +204,7 @@ func (r *rgblink) Connect(ctx context.Context, cfg Config, s *Sink) error {
 
 // poll pide el estado del tally cada 1 s y vigila el silencio.
 func (r *rgblink) poll() {
+	defer r.s.Recover("rgblink.poll")
 	t := time.NewTicker(rgblinkPoll.get())
 	defer t.Stop()
 	for {
@@ -239,6 +240,7 @@ func (r *rgblink) fromDevice(from *net.UDPAddr) bool {
 }
 
 func (r *rgblink) read(conn *net.UDPConn) {
+	defer r.s.Recover("rgblink.read")
 	buf := make([]byte, 64<<10)
 	for {
 		n, from, err := conn.ReadFromUDP(buf)
@@ -258,7 +260,7 @@ func (r *rgblink) read(conn *net.UDPConn) {
 			}
 			// Nuevo en la 2.0: la 1.5 ignoraba los errores del socket después de conectar. Un socket
 			// UDP que falla al leer no se recupera, así que se da la conexión por perdida.
-			r.s.Log("RGBlink error: "+err.Error(), "warn", "", nil)
+			r.s.Log("RGBlink error: "+err.Error(), "warn", "logDeviceError", map[string]any{"name": "RGBlink", "error": err.Error()})
 			r.Close()
 			r.s.Lost()
 			return
@@ -279,7 +281,8 @@ func (r *rgblink) read(conn *net.UDPConn) {
 		if first {
 			// Lo mismo que la 1.5 al recibir el primer paquete, y en el mismo orden: primero las
 			// entradas y el mapeo, después el paquete (así el tally del primer paquete ya tiene cámaras).
-			r.s.Log(fmt.Sprintf("RGBlink mini respondió desde %s:%d ✓", from.IP.String(), from.Port), "success", "", nil)
+			r.s.Log(fmt.Sprintf("RGBlink mini respondió desde %s:%d ✓", from.IP.String(), from.Port), "success", "logAnsweredFrom",
+				map[string]any{"name": "RGBlink mini", "from": fmt.Sprintf("%s:%d", from.IP.String(), from.Port)})
 			r.initScenes()
 			close(r.ready)
 		}
@@ -331,7 +334,8 @@ func (r *rgblink) handle(buf []byte) {
 		}
 		r.s.TallySingle(key(buf[2]), key(buf[0]))
 	default:
-		r.s.Log(fmt.Sprintf("RGBlink: paquete de longitud inesperada (%d bytes) — ignorado", len(buf)), "warn", "", nil)
+		r.s.Log(fmt.Sprintf("RGBlink: paquete de longitud inesperada (%d bytes) — ignorado", len(buf)), "warn", "logRgblinkBadLength",
+			map[string]any{"n": len(buf)})
 	}
 }
 

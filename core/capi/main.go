@@ -9,6 +9,7 @@ import "C"
 
 import (
 	"encoding/json"
+	"fmt"
 	"sync"
 	"time"
 	"unsafe"
@@ -44,10 +45,18 @@ func tb_open(configPath, version *C.char) C.int32_t {
 }
 
 //export tb_call
-func tb_call(method, args *C.char, out **C.char, outLen *C.int32_t) C.int32_t {
+func tb_call(method, args *C.char, out **C.char, outLen *C.int32_t) (rc C.int32_t) {
+	// Engine.Call ya se protege (y apaga el tally); esto es el último resguardo, para que un panic en
+	// esta capa no cierre la app. El texto es el de logInternalError, con su traducción.
+	defer func() {
+		if r := recover(); r != nil {
+			copyOut([]byte(fmt.Sprintf("Error interno en %s: %v", "tb_call", r)), out, outLen)
+			rc = 1
+		}
+	}()
 	e := get()
 	if e == nil {
-		copyOut([]byte("motor sin abrir"), out, outLen)
+		copyOut([]byte("Motor sin abrir"), out, outLen)
 		return 1
 	}
 	var a []byte
@@ -69,7 +78,12 @@ func tb_call(method, args *C.char, out **C.char, outLen *C.int32_t) C.int32_t {
 }
 
 //export tb_next_event
-func tb_next_event(out **C.char, outLen *C.int32_t, timeoutMs C.int32_t) C.int32_t {
+func tb_next_event(out **C.char, outLen *C.int32_t, timeoutMs C.int32_t) (rc C.int32_t) {
+	defer func() {
+		if r := recover(); r != nil {
+			rc = 0 // sin evento; la app vuelve a pedir
+		}
+	}()
 	e := get()
 	if e == nil {
 		time.Sleep(time.Duration(timeoutMs) * time.Millisecond)

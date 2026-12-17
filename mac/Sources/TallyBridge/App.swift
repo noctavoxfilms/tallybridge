@@ -13,6 +13,8 @@ struct TallyBridgeApp: App {
         TB.registerFonts()
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0.0"
         Bridge.shared.start(version: v)
+        // El IFB arranca solo al empezar el evento aunque la ventana no se haya abierto todavía.
+        _ = IFBController.shared
     }
 
     var body: some Scene {
@@ -54,14 +56,33 @@ struct TallyBridgeApp: App {
     }
 }
 
+/// Salir de verdad (SIGTERM y «Salir» del menú de la barra). Se encontraron dos trabas en la prueba del 17 dic:
+/// - con una hoja abierta (registro, evento, marca, guía) AppKit cancela el cierre
+///   («App termination blocked by modal sheet»): primero se cierran las hojas;
+/// - `terminate:` llamado desde un bloque de la cola principal (el manejador de SIGTERM) dejaba la app
+///   trabada con el IFB al aire: AppKit espera la respuesta de `.terminateLater` en un bucle anidado,
+///   la cola principal sigue ocupada con ese bloque y el apagado del IFB (MainActor) no corre nunca.
+///   Se llama desde el run loop (`perform(_:afterDelay:)`), fuera de la cola.
+@MainActor enum AppQuit {
+    static func now() {
+        let b = Bridge.shared, ifb = IFBController.shared
+        b.showEvent = false; b.showLog = false; b.setupBrand = nil
+        ifb.showGuide = false; ifb.showInputs = false
+        for w in NSApp.windows { if let sheet = w.attachedSheet { w.endSheet(sheet) } }
+        NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.3)
+    }
+}
+
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sigterm: DispatchSourceSignal?
+    private var terminateReplied = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Como la 1.5 con SIGTERM: salir por la vía normal, que apaga el tally.
         signal(SIGTERM, SIG_IGN)
         let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        s.setEventHandler { NSApp.terminate(nil) }
+        s.setEventHandler { MainActor.assumeIsolated { AppQuit.now() } }
         s.resume()
         sigterm = s
     }
@@ -76,18 +97,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // C-16: con el IFB al aire, primero despublicar y salir de las salas (hasta 2 s), así el Talent
         // ve que se detuvo en vez de quedarse esperando audio.
         if IFBController.shared.running {
-            Task { @MainActor in
-                let done = Task { await IFBController.shared.shutdown() }
-                let timeout = Task { try? await Task.sleep(for: .seconds(2)); done.cancel() }
-                _ = await done.value
-                timeout.cancel()
-                _ = try? Engine.shared.callSync("shutdown", ["reason": "exit"])
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
+            // Responde lo que llegue primero: el IFB apagado o los 2 s. Antes se esperaba la tarea
+            // del apagado aunque se cancelara, y si la desconexión de LiveKit no volvía, no salía nunca.
+            terminateReplied = false
+            Task { await IFBController.shared.shutdown(); self.finishTerminate() }
+            Task { try? await Task.sleep(for: .seconds(2)); self.finishTerminate() }
             return .terminateLater
         }
         _ = try? Engine.shared.callSync("shutdown", ["reason": "exit"])
         return .terminateNow
+    }
+
+    private func finishTerminate() {
+        guard !terminateReplied else { return }
+        terminateReplied = true
+        _ = try? Engine.shared.callSync("shutdown", ["reason": "exit"])
+        NSApp.reply(toApplicationShouldTerminate: true)
     }
 }
 

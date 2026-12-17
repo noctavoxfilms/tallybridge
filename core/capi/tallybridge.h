@@ -9,7 +9,7 @@
 int32_t tb_open(const char *configPath, const char *version);
 
 // Llama a un método (ver core/api.go: status, connect, disconnect, mapping, probe, discover, ifbConfig,
-// ifbToken, ifbCueToken, ifbCueState, shutdown) con sus argumentos en JSON. Puede bloquear (connect,
+// ifbReturnGrant, ifbCueGrant, ifbCueLease, shutdown) con sus argumentos en JSON. Puede bloquear (connect,
 // probe, discover): llamarla fuera del hilo principal. Devuelve 0 bien (out = JSON) o 1 error
 // (out = mensaje). out se libera con tb_free.
 int32_t tb_call(const char *method, const char *argsJSON, char **out, int32_t *outLen);

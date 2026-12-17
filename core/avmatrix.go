@@ -113,7 +113,7 @@ func (a *avmatrix) send(buf []byte) error {
 	}
 	_, err := conn.WriteToUDP(buf, dst)
 	if err != nil {
-		a.s.Log("AVMatrix send error: "+err.Error(), "warn", "", nil)
+		a.s.Log("AVMatrix send error: "+err.Error(), "warn", "logSendError", map[string]any{"name": "AVMatrix", "error": err.Error()})
 	}
 	return err
 }
@@ -160,14 +160,14 @@ func (a *avmatrix) Connect(ctx context.Context, cfg Config, s *Sink) error {
 	a.conn = conn
 	a.mu.Unlock()
 	go a.read(conn)
-	s.Log(fmt.Sprintf("AVMatrix UDP socket bound to :%d", rxPort), "info", "", nil)
+	s.Log(fmt.Sprintf("AVMatrix UDP socket bound to :%d", rxPort), "info", "logUdpBound", map[string]any{"name": "AVMatrix", "port": rxPort})
 
 	// Nuevo en la 2.0: si la dirección no existe o el pedido no sale (por ejemplo, macOS sin permiso de
 	// Red local da EHOSTUNREACH en el acto), CONECTAR falla ya con ese error. En la 1.5 quedaba en el
 	// registro y fallaba a los 5 s por tiempo. Así PROBAR también puede avisar del permiso.
 	dst, err := net.ResolveUDPAddr("udp4", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
-		s.Log("AVMatrix send error: "+err.Error(), "warn", "", nil)
+		s.Log("AVMatrix send error: "+err.Error(), "warn", "logSendError", map[string]any{"name": "AVMatrix", "error": err.Error()})
 		a.Close()
 		return err
 	}
@@ -221,6 +221,7 @@ func (a *avmatrix) Connect(ctx context.Context, cfg Config, s *Sink) error {
 
 // keepalive: cada 1 s pide la sincronía y manda un ping; si no llegó nada en 12 s, lo da por perdido.
 func (a *avmatrix) keepalive() {
+	defer a.s.Recover("avmatrix.keepalive")
 	t := time.NewTicker(avmatrixKeepalive.get())
 	defer t.Stop()
 	for {
@@ -255,6 +256,7 @@ func (a *avmatrix) fromDevice(from *net.UDPAddr) bool {
 }
 
 func (a *avmatrix) read(conn *net.UDPConn) {
+	defer a.s.Recover("avmatrix.read")
 	buf := make([]byte, 64<<10)
 	for {
 		nr, from, err := conn.ReadFromUDP(buf)
@@ -274,7 +276,7 @@ func (a *avmatrix) read(conn *net.UDPConn) {
 			}
 			// Nuevo en la 2.0: la 1.5 ignoraba los errores del socket después de conectar (y la vigilancia
 			// lo daba por perdido a los 12 s). Un socket UDP que falla al leer no se recupera.
-			a.s.Log("AVMatrix error: "+err.Error(), "warn", "", nil)
+			a.s.Log("AVMatrix error: "+err.Error(), "warn", "logDeviceError", map[string]any{"name": "AVMatrix", "error": err.Error()})
 			a.Close()
 			a.s.Lost()
 			return
@@ -305,7 +307,7 @@ func (a *avmatrix) read(conn *net.UDPConn) {
 			continue
 		}
 		if first {
-			a.s.Log("AVMatrix respondió ✓", "success", "", nil)
+			a.s.Log("AVMatrix respondió ✓", "success", "logDeviceAnswered", map[string]any{"name": "AVMatrix"})
 			a.initScenes()
 			close(a.ready)
 		}
@@ -323,7 +325,7 @@ func (a *avmatrix) initScenes() {
 	// El motor mapea solo hasta la cámara 8 (TallyComm no acepta más); la 1.5 mapeaba las 16, pero
 	// las cámaras 9 a 16 nunca salían.
 	if n := a.s.Scenes(list, keys); n > 0 {
-		a.s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", n), "success", "", nil)
+		a.s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", n), "success", "logAutoMapped", map[string]any{"n": n})
 	}
 }
 

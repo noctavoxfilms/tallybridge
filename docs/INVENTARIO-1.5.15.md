@@ -29,6 +29,22 @@ nota «Revisión 2.0 (17 dic 2026)»; los anexos, al final de cada parte.
   «Aprobado por Javier (fecha)». Las de Windows vuelven con la app de Windows.
 - Solo la Osee se probó con el equipo real; las otras siete marcas, con simuladores.
 
+### Arreglos de la tarde del 17 dic
+
+La tabla de arriba es la revisión de la mañana. Esa tarde se corrigieron sus fallas y se aplicó lo que Javier decidió:
+conectar directo sin PROBAR obligatorio, las ayudas de cada marca de vuelta, la clave en el archivo y la lista de Talent
+automática cada 30 s. Cada línea tocada lleva la nota «Ronda del 17 dic 2026 (tarde)»: 42 en total, 8 casillas nuevas.
+
+- Probado de punta a punta en local (LiveKit `--dev`, TallyComm simulado y un tono de 1 kHz por un dispositivo de audio
+  virtual): el programa sigue con la ventana cerrada y vuelve después de cortar LiveKit (−19,4 dBFS en el Talent); el Cue
+  con sus estados nuevos («conectando», «no disponible» con el motivo en el registro, y la vuelta); la lista de Talent
+  sola; la versión, los subtítulos de las marcas y el registro en inglés.
+- Encontrado en esa prueba y corregido: salir se trababa con una hoja abierta, y por SIGTERM con el IFB al aire la app no
+  salía nunca (IFB-38, ELE-13); el menú de entradas no se podía usar con accesibilidad (IFBST-36); la pérdida del
+  retorno salía como «El IFB no pudo iniciar» (ahora es una sola línea con el motivo).
+- Sin probar todavía: las ayudas de cada marca en pantalla, el micrófono denegado (habría que tocar los permisos de
+  macOS), VoiceOver y los switchers reales que no son la Osee.
+
 ## Cómo se usa
 
 - Cada función tiene un ID (`OSE-12`, `SWU-03`, `CUE-07`) para citarla: «falta OSE-12».

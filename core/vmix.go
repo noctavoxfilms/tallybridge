@@ -112,7 +112,7 @@ func (v *vmix) Connect(ctx context.Context, cfg Config, s *Sink) error {
 		keys[i] = sc.Key
 	}
 	if n := s.Scenes(list, keys); n > 0 {
-		s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", n), "success", "", nil)
+		s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", n), "success", "logAutoMapped", map[string]any{"n": n})
 	}
 	v.mu.Lock()
 	v.last = list
@@ -187,6 +187,7 @@ func (v *vmix) isClosed() bool {
 }
 
 func (v *vmix) read(conn net.Conn) {
+	defer v.s.Recover("vmix.read")
 	chunk := make([]byte, 32<<10)
 	for {
 		n, err := conn.Read(chunk)
@@ -200,7 +201,7 @@ func (v *vmix) read(conn net.Conn) {
 			}
 			// Como la 1.5: el error se anota y el cierre se encarga (apagar el tally y reconectar).
 			if !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {
-				v.s.Log("vMix error: "+err.Error(), "warn", "", nil)
+				v.s.Log("vMix error: "+err.Error(), "warn", "logDeviceError", map[string]any{"name": "vMix", "error": err.Error()})
 			}
 			v.s.Log("vMix desconectado", "warn", "logDisconnected", map[string]any{"name": "vMix"})
 			v.shutdown(false)
@@ -252,7 +253,7 @@ func (v *vmix) handleLine(line string) {
 	case strings.HasPrefix(line, "TALLY OK "):
 		v.handleTally(line[len("TALLY OK "):])
 	case strings.HasPrefix(line, "SUBSCRIBE OK"):
-		v.s.Log("vMix: suscripción a tally activa ✓", "success", "", nil)
+		v.s.Log("vMix: suscripción a tally activa ✓", "success", "logVmixSubscribed", nil)
 	case strings.HasPrefix(line, "VERSION OK "):
 		// Nuevo en la 2.0: vMix dice su versión al conectar; sirve para el resultado de PROBAR (la 1.5
 		// devolvía el equipo vacío).
@@ -364,6 +365,7 @@ func (v *vmix) updateDevice() {
 }
 
 func (v *vmix) keepalive() {
+	defer v.s.Recover("vmix.keepalive")
 	t := time.NewTicker(vmixKeepalive.get())
 	defer t.Stop()
 	for {

@@ -351,7 +351,17 @@ func TestAtemBadCommand(t *testing.T) {
 	if err == nil || !strings.HasPrefix(err.Error(), "Failed to deserialize command: PrgI") {
 		t.Fatalf("error: %v", err)
 	}
-	if !atemHasPrefix(logLines(drainEvents(e)), "ATEM error: Failed to deserialize command: PrgI") {
+	found := false
+	for _, l := range ovLogs(drainEvents(e)) {
+		if strings.HasPrefix(l.Msg, "ATEM error: Failed to deserialize command: PrgI") {
+			found = true
+			// Nuevo en la 2.0: con clave, para verla traducida (en la 1.5, el texto de la librería).
+			if l.Key != "logAtemDeserialize" || l.Params["cmd"] != "PrgI" || l.Params["got"] != float64(2) {
+				t.Fatalf("línea: %+v", l)
+			}
+		}
+	}
+	if !found {
 		t.Fatal("falta «ATEM error» en el registro")
 	}
 	if e.IsConnected() {

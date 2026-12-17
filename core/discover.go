@@ -135,7 +135,7 @@ func discover(opts DiscoverOptions) (DiscoverResult, error) {
 	lan, err := discLocalNetworks()
 	if err != nil {
 		return DiscoverResult{Found: []Found{}, Networks: []string{}, Notes: []string{}},
-			fmt.Errorf("no se pudo leer las interfaces de red: %w", err)
+			fmt.Errorf("No se pudieron leer las interfaces de red: %w", err)
 	}
 	return discoverWith(opts, discEnv{lan: lan, scanLAN: opts.Hosts == nil, mdnsAddr: discMDNSGroup}), nil
 }
@@ -163,6 +163,7 @@ func discoverWith(opts DiscoverOptions, env discEnv) DiscoverResult {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer discRecover()
 			f()
 		}()
 	}
@@ -308,6 +309,7 @@ func discProbeHost(host string, has func(string) bool, ports map[string]int, st 
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer discRecover()
 			f()
 		}()
 	}
@@ -371,7 +373,7 @@ func discPool(items []string, n int, fn func(string)) {
 					return
 				}
 				func() {
-					defer func() { _ = recover() }()
+					defer discRecover()
 					fn(items[i])
 				}()
 			}
@@ -389,6 +391,32 @@ func (c *discCollector) add(f ...Found) {
 	c.mu.Lock()
 	c.list = append(c.list, f...)
 	c.mu.Unlock()
+}
+
+// discPanics: Nuevo en la 2.0 (C1-15). Un panic en una goroutine de la búsqueda no cierra la app ni
+// frena a los demás sondeos (como un error de conexión, en discPool): se anota acá y Engine.Discover lo
+// pasa al registro. La búsqueda es una a la vez (Engine.discovering).
+var discPanics struct {
+	sync.Mutex
+	list []string
+}
+
+// discRecover: con defer al empezar cada goroutine de la búsqueda.
+func discRecover() {
+	if r := recover(); r != nil {
+		discPanics.Lock()
+		discPanics.list = append(discPanics.list, fmt.Sprint(r))
+		discPanics.Unlock()
+	}
+}
+
+// discTakePanics devuelve los panics anotados y vacía la lista.
+func discTakePanics() []string {
+	discPanics.Lock()
+	defer discPanics.Unlock()
+	out := discPanics.list
+	discPanics.list = nil
+	return out
 }
 
 // discFinish deja una entrada por marca y dirección, marca lo que está fuera de las redes locales y
@@ -934,6 +962,7 @@ func discUDPSweep(hosts []string, port int, packet []byte, bindPort int, accept 
 	done := make(chan struct{}) // se cierra si el socket falla: se termina antes, como en la 1.5
 	go func() {
 		defer close(done)
+		defer discRecover()
 		buf := make([]byte, 65536)
 		for {
 			n, from, err := conn.ReadFromUDP(buf)
@@ -1105,6 +1134,7 @@ func discBonjour(addr string) []Found {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		defer discRecover()
 		buf := make([]byte, 65536)
 		for {
 			n, from, err := conn.ReadFromUDP(buf)

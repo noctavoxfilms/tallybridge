@@ -30,6 +30,8 @@ type Engine struct {
 	cfg     Config
 	mapping map[string]int
 	history map[string][]string
+	// Claves del archivo que el motor no usa (CFG-03): se devuelven tal cual al guardar.
+	extra, extraConfig map[string]json.RawMessage
 
 	connID     uint64 // conexión vigente; los Sink de otras conexiones no tienen efecto
 	drv        Driver
@@ -84,6 +86,7 @@ func New(path, version string) *Engine {
 		httpc: &http.Client{}, probeWait: 900 * time.Millisecond, reconnectBase: 4 * time.Second}
 	s, err := loadSaved(path)
 	e.cfg, e.mapping, e.history = s.Config, s.Mapping, s.History
+	e.extra, e.extraConfig = s.extra, s.extraConfig
 	delete(e.mapping, "") // por si acaso
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
@@ -403,9 +406,7 @@ func (e *Engine) lost(id uint64) {
 		e.clearAllLocked()
 	}
 	e.mu.Unlock()
-	if drv != nil {
-		drv.Close()
-	}
+	e.closeDriver(drv)
 }
 
 // scenesResetLocked borra lo que se sabía de los buses (sin enviar nada).
@@ -578,12 +579,6 @@ func (e *Engine) closeAllLocked() Driver {
 	return d
 }
 
-func closeDriver(d Driver) {
-	if d != nil {
-		d.Close()
-	}
-}
-
 // Connect: /api/connect. Bloquea hasta conectar o fallar (llamar fuera del hilo principal).
 func (e *Engine) Connect(c Config) error {
 	e.mu.Lock()
@@ -595,18 +590,19 @@ func (e *Engine) Connect(c Config) error {
 		e.mu.Unlock()
 		return errors.New("Prueba en curso")
 	}
+	if c.Switcher == "" {
+		c.Switcher = "obs"
+	}
+	// Se valida antes de tocar nada: un pedido inválido con una conexión al aire la deja como estaba.
+	if !validSwitcher(c.Switcher) { // la 1.5 conectaba a OBS y lo guardaba
+		e.mu.Unlock()
+		return errors.New("Switcher inválido")
+	}
 	// Lo que encendió la conexión anterior se apaga primero, en SU sala: la configuración nueva puede
 	// apuntar a otro evento.
 	e.clearAllLocked()
 	// El IFB tiene sus propias credenciales: reemplazar la configuración entera las borraba.
 	c.IfbRoom, c.IfbAPIKey = e.cfg.IfbRoom, e.cfg.IfbAPIKey
-	if c.Switcher == "" {
-		c.Switcher = "obs"
-	}
-	if !validSwitcher(c.Switcher) { // la 1.5 conectaba a OBS y lo guardaba
-		e.mu.Unlock()
-		return errors.New("Switcher inválido")
-	}
 	e.cfg = c.withDefaults()
 	e.manualDisconnect = false
 	old := e.closeAllLocked()
@@ -618,14 +614,14 @@ func (e *Engine) Connect(c Config) error {
 	e.connecting = true
 	e.emitStatusLocked()
 	e.mu.Unlock()
-	closeDriver(old)
+	e.closeDriver(old)
 
-	err := drv.Connect(context.Background(), cfg, &Sink{e: e, id: id})
+	err := e.connectDriver(drv, cfg, &Sink{e: e, id: id})
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if id != e.connID {
-		go drv.Close()
+		go e.closeDriver(drv)
 		if err == nil {
 			err = errors.New("Conexión reemplazada")
 		}
@@ -638,7 +634,7 @@ func (e *Engine) Connect(c Config) error {
 		msg := err.Error()
 		e.errMsg = &msg
 		e.emitStatusLocked()
-		go drv.Close()
+		go e.closeDriver(drv)
 		return err
 	}
 	e.connected, e.connecting = true, false
@@ -659,7 +655,7 @@ func (e *Engine) Disconnect() {
 	e.emitStatusLocked()
 	e.log("Desconectado manualmente", "warn", "logManualDisconnect", nil)
 	e.mu.Unlock()
-	closeDriver(old)
+	e.closeDriver(old)
 }
 
 func (e *Engine) rememberHostLocked(sw string) {
@@ -681,7 +677,7 @@ func (e *Engine) rememberHostLocked(sw string) {
 }
 
 func (e *Engine) saveLocked() {
-	s := saved{Config: e.cfg, Mapping: e.mapping, History: e.history}
+	s := saved{Config: e.cfg, Mapping: e.mapping, History: e.history, extra: e.extra, extraConfig: e.extraConfig}
 	if err := s.save(e.path); err != nil {
 		e.log("No se pudo guardar la configuración: "+err.Error(), "warn", "logConfigSaveFail", map[string]any{"err": err.Error()})
 	}
@@ -704,7 +700,10 @@ func (e *Engine) scheduleReconnectLocked(delay time.Duration) {
 	}
 	e.log(fmt.Sprintf("Reconectando a %s en %gs…", sw, delay.Seconds()), "warn", "logReconnecting",
 		map[string]any{"name": sw, "s": delay.Seconds()})
-	e.reconnectTimer = time.AfterFunc(delay, func() { e.reconnect(delay) })
+	e.reconnectTimer = time.AfterFunc(delay, func() {
+		defer e.guard("reconnect")
+		e.reconnect(delay)
+	})
 }
 
 func (e *Engine) reconnect(delay time.Duration) {
@@ -719,14 +718,14 @@ func (e *Engine) reconnect(delay time.Duration) {
 	e.connecting, e.errMsg = true, nil
 	e.emitStatusLocked()
 	e.mu.Unlock()
-	closeDriver(old)
+	e.closeDriver(old)
 
-	err := drv.Connect(context.Background(), cfg, &Sink{e: e, id: id})
+	err := e.connectDriver(drv, cfg, &Sink{e: e, id: id})
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if id != e.connID {
-		go drv.Close()
+		go e.closeDriver(drv)
 		return
 	}
 	if err != nil {
@@ -735,8 +734,15 @@ func (e *Engine) reconnect(delay time.Duration) {
 		e.connected, e.connecting = false, false
 		msg := err.Error()
 		e.errMsg = &msg
+		go e.closeDriver(drv)
+		if isPanicError(err) {
+			// Una falla interna se repetiría en cada intento: queda desconectada con el error a la vista
+			// (el tally ya se apagó al perder la switcher).
+			e.retrying = false
+			e.emitStatusLocked()
+			return
+		}
 		e.emitStatusLocked()
-		go drv.Close()
 		e.log("Reconexión fallida: "+msg, "warn", "logReconnectFail", map[string]any{"error": msg})
 		next := delay * 2
 		if next > 30*time.Second {
@@ -906,10 +912,10 @@ func (e *Engine) Probe(sw, host string, port int, password *string) ProbeResult 
 	drv, id, old := e.newConnLocked(sw)
 	e.log(fmt.Sprintf("Probando %s en %s…", sw, host), "info", "logProbing", map[string]any{"name": sw, "target": host})
 	e.mu.Unlock()
-	closeDriver(old)
+	e.closeDriver(old)
 
 	start := time.Now()
-	err := drv.Connect(context.Background(), cfg, &Sink{e: e, id: id})
+	err := e.connectDriver(drv, cfg, &Sink{e: e, id: id})
 	var res ProbeResult
 	if err == nil {
 		// Un momento para que la switcher conteste lo que se le preguntó al conectar.
@@ -925,7 +931,7 @@ func (e *Engine) Probe(sw, host string, port int, password *string) ProbeResult 
 		res = ProbeResult{Error: err.Error(), LocalNetwork: ln}
 		e.log("Prueba fallida: "+err.Error(), "warn", "logProbeFail", map[string]any{"error": err.Error()})
 	}
-	drv.Close()
+	e.closeDriver(drv)
 
 	e.mu.Lock()
 	if e.connID == id {
@@ -974,16 +980,10 @@ func (e *Engine) SetIFBConfig(room, apiKey string) error {
 	return nil
 }
 
-// HTTPResult: la respuesta de TallyComm tal cual (código y JSON), para que la app la interprete como
-// lo hacía la ventana de la 1.5.
+// HTTPResult: la respuesta de TallyComm tal cual (código y JSON). La revisa ifb.go.
 type HTTPResult struct {
 	Status int             `json:"status"`
 	Body   json.RawMessage `json:"body"`
-}
-
-func errResult(status int, msg string) HTTPResult {
-	b, _ := json.Marshal(map[string]string{"error": msg})
-	return HTTPResult{Status: status, Body: b}
 }
 
 // ifbCreds: la sala y la clave del pedido, o las del evento, o las que dejó la 1.5 solo para el IFB.
@@ -1016,75 +1016,13 @@ func validBase(base string) bool {
 	return strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://")
 }
 
-// IFBToken: /api/ifb/token → TallyComm /api/ifb/bridge-token.
-func (e *Engine) IFBToken(room, apiKey string) HTTPResult {
-	room, apiKey, base := e.ifbCreds(room, apiKey)
-	if room == "" {
-		return errResult(400, "Configurá la sala antes de iniciar el retorno IFB")
-	}
-	if apiKey == "" {
-		return errResult(400, "Configurá la API Key del evento antes de iniciar el retorno IFB")
-	}
-	if !validBase(base) {
-		return errResult(400, "Configurá una URL válida de TallyComm antes de iniciar el retorno IFB")
-	}
-	if !isByteStringSafe(apiKey) {
-		return errResult(400, "API Key inválida")
-	}
-	r, timeout, err := e.postJSON(base+"/api/ifb/bridge-token", apiKey, room, "Respuesta IFB inválida de TallyComm")
-	if err != nil {
-		msg := "No se pudo conectar al servicio IFB"
-		key := "logIfbTokenNetworkFail"
-		if timeout {
-			msg = "Tiempo agotado al pedir el retorno IFB"
-			key = "logIfbTokenTimeout" // Nuevo en la 2.0: clave propia, para traducirlo
-		}
-		e.log(msg, "warn", key, nil)
-		return errResult(502, msg)
-	}
-	if r.Status < 200 || r.Status >= 300 {
-		var data struct {
-			Error string `json:"error"`
-		}
-		_ = json.Unmarshal(r.Body, &data)
-		detail := data.Error
-		if detail == "" {
-			detail = fmt.Sprint(r.Status)
-		}
-		e.log("IFB return no disponible: "+detail, "warn", "logIfbTokenFail", map[string]any{"detail": detail})
-	}
-	return r
-}
-
-// IFBCue: /api/ifb/cue-token (kind "token") y /api/ifb/cue-state (kind "state").
-func (e *Engine) IFBCue(kind, room, apiKey string) HTTPResult {
-	path := "/api/ifb/cue-bridge-token"
-	if kind == "state" {
-		path = "/api/ifb/cue-state"
-	}
-	room, apiKey, base := e.ifbCreds(room, apiKey)
-	if room == "" {
-		return errResult(400, "Configurá la sala antes de usar cue IFB")
-	}
-	if apiKey == "" || !isByteStringSafe(apiKey) {
-		return errResult(400, "Configurá una API Key válida antes de usar cue IFB")
-	}
-	if !validBase(base) {
-		return errResult(400, "Configurá una URL válida de TallyComm antes de usar cue IFB")
-	}
-	r, timeout, err := e.postJSON(base+path, apiKey, room, "Respuesta cue IFB inválida de TallyComm")
-	if err != nil {
-		if timeout {
-			return errResult(502, "Tiempo agotado al consultar cue IFB")
-		}
-		return errResult(502, "No se pudo conectar al servicio cue IFB")
-	}
-	return r
-}
-
-// postJSON: POST {room} con la clave del evento, 8 s de límite. Si la respuesta no es JSON, devuelve
-// {"error": badJSON} con el mismo código.
-func (e *Engine) postJSON(u, apiKey, room, badJSON string) (HTTPResult, bool, error) {
+// postJSON: POST {room} con la clave del evento, 8 s de límite. Si la respuesta no es JSON, el cuerpo
+// queda en {} con el mismo código (ifb.go lo toma como una respuesta que no se entiende).
+//
+// Los pedidos crudos de la 1.5 (ifbToken, ifbCueToken, ifbCueState, con sus textos en español) se
+// quitaron: la app usa IFBReturnGrant, IFBCueGrant e IFBCueLease (ifb.go), con los errores en el
+// catálogo.
+func (e *Engine) postJSON(u, apiKey, room string) (HTTPResult, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	body := map[string]any{"room": room}
@@ -1107,8 +1045,7 @@ func (e *Engine) postJSON(u, apiKey, room, badJSON string) (HTTPResult, bool, er
 	defer res.Body.Close()
 	var raw json.RawMessage
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&raw); err != nil {
-		b, _ := json.Marshal(map[string]string{"error": badJSON})
-		raw = b
+		raw = json.RawMessage("{}")
 	}
 	return HTTPResult{Status: res.StatusCode, Body: raw}, false, nil
 }
@@ -1129,7 +1066,8 @@ func (e *Engine) Discover(brands []string) (DiscoverResult, error) {
 	e.mu.Lock()
 	if e.discovering || e.probing {
 		e.mu.Unlock()
-		return DiscoverResult{}, errors.New("busy")
+		// En la 1.5 «busy», en inglés también con la ventana en español.
+		return DiscoverResult{}, errors.New("Búsqueda en curso")
 	}
 	e.discovering = true
 	var list []string
@@ -1158,7 +1096,12 @@ func (e *Engine) Discover(brands []string) (DiscoverResult, error) {
 		e.discovering = false
 		e.mu.Unlock()
 	}()
+	discTakePanics() // de una búsqueda anterior, si quedó alguno
 	r, err := discover(DiscoverOptions{Brands: list})
+	// Un sondeo que falló adentro no frenó a los demás (C1-15): se anota acá.
+	for _, p := range discTakePanics() {
+		e.logPanic(newPanicError("discover", p))
+	}
 	if err != nil {
 		return r, err
 	}
@@ -1197,7 +1140,7 @@ func (e *Engine) Shutdown(reason string) {
 		e.resyncTimer = nil
 	}
 	e.mu.Unlock()
-	closeDriver(old)
+	e.closeDriver(old)
 	if done != nil {
 		select {
 		case <-done:

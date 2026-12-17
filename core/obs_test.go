@@ -109,7 +109,9 @@ func TestObsConnectAndTally(t *testing.T) {
 	if l.Key != "logConnecting" || l.Params["name"] != "OBS" || l.Params["target"] != target {
 		t.Fatalf("línea de conexión: %+v", l)
 	}
-	ovFindLog(t, logs, "OBS WebSocket v5.5.2 detectado")
+	if l := ovFindLog(t, logs, "OBS WebSocket v5.5.2 detectado"); l.Key != "logObsDetected" || l.Params["version"] != "5.5.2" {
+		t.Fatalf("versión: %+v", l)
+	}
 	if l := ovFindLog(t, logs, "Conectado a OBS ✓"); l.Key != "logConnected" || l.Params["name"] != "OBS" {
 		t.Fatalf("conectado: %+v", l)
 	}
@@ -447,8 +449,10 @@ func TestObsConnectRefused(t *testing.T) {
 	sw.Close()
 	e := newTestEngine(t, tc.URL)
 	err := e.Connect(obsConfig(e, sw, ""))
-	if err == nil || !strings.Contains(err.Error(), "refused") {
-		t.Fatalf("error: %v", err)
+	// Con -race y pruebas en paralelo, otra prueba puede tomar ese puerto libre y contestar con
+	// «reset by peer» en vez de «refused»: lo que importa es que falle y no quede conectado.
+	if err == nil {
+		t.Fatal("conectó sin OBS")
 	}
 	if e.IsConnected() {
 		t.Fatal("conectado sin OBS")

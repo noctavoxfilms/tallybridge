@@ -140,6 +140,8 @@ struct InputsList: View {
                     Button(t("ui.autoDetect")) { bridge.autoDetectOBS() }.controlSize(.small)
                 }
             }
+            Text(bridge.brand.mapHint).font(.system(size: 13)).foregroundStyle(TB.txt2)
+                .fixedSize(horizontal: false, vertical: true)
             if bridge.scenes.isEmpty {
                 Text(t("ui.waitingSwitcher")).font(.system(size: 14)).foregroundStyle(TB.txt2).padding(.vertical, 12)
             } else {
@@ -248,14 +250,16 @@ struct SetupTally: View {
                 } else {
                     VStack(spacing: 0) { ForEach(bridge.found) { FoundRow(f: $0) } }
                         .overlay(alignment: .top) { Rectangle().fill(TB.s2).frame(height: 1) }
-                    if bridge.searchNotes.contains("avmatrix-port-busy") {
-                        Text(t("discAvmBusy")).font(.system(size: 13)).foregroundStyle(TB.yellow)
-                    }
                     if !bridge.searchNetworks.isEmpty {
                         Text(t("ui.searchedNets", ["nets": bridge.searchNetworks.joined(separator: ", "),
                                                    "s": String(format: "%.1f", Double(bridge.searchMs) / 1000)]))
                             .font(.system(size: 13)).foregroundStyle(TB.txt3)
                     }
+                }
+                // DSC-03: el puerto de AVMatrix ocupado también se avisa cuando no se encontró nada.
+                if bridge.searchError == nil, bridge.searchNotes.contains("avmatrix-port-busy") {
+                    Text(t("discAvmBusy")).font(.system(size: 13)).foregroundStyle(TB.yellow)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -283,7 +287,7 @@ struct FoundRow: View {
                     Text(f.port.map { "\(f.host):\($0)" } ?? f.host).font(TB.mono(13)).foregroundStyle(TB.txt2)
                     if f.host == "127.0.0.1" { Text(t("discThisMac")).foregroundStyle(TB.txt2) }
                     if f.password { Text(t("discPassword")).foregroundStyle(TB.yellow) }
-                    if f.otherNet { Text(t("discOtherNet")).foregroundStyle(TB.orange).help(t("discOtherNetTip")) }
+                    if f.otherNet { Text(t("discOtherNet")).foregroundStyle(TB.orange).help(t("discOtherNetTip", ["nets": bridge.searchNetworks.joined(separator: ", ")])) }
                 }
                 .font(.system(size: 13))
             }
@@ -315,14 +319,17 @@ struct BrandGrid: View {
         LazyVGrid(columns: cols, spacing: 1) {
             ForEach(Brand.allCases) { b in
                 Button { bridge.prefill = nil; bridge.setupBrand = b } label: {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 6) {
                         if let img = b.logo {
                             Image(nsImage: img).resizable().scaledToFit().frame(width: 110, height: 24).accessibilityHidden(true)
                         }
-                        Text(b.name).font(.system(size: 14, weight: .semibold))
+                        VStack(spacing: 1) {
+                            Text(b.name).font(.system(size: 14, weight: .semibold))
+                            Text(b.models).font(.system(size: 12)).foregroundStyle(TB.txt2).lineLimit(1)
+                        }
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 72)
+                    .frame(height: 84)
                     .background(Color(hex: 0x161616))
                     .contentShape(Rectangle())
                 }
@@ -401,6 +408,7 @@ struct BrandSheet: View {
                 HStack(spacing: 6) {
                     TextField("192.168.0.10", text: $host).font(TB.mono(15)).textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
+                        .onChange(of: host) { bridge.probe = nil } // C-05: el resultado era de otra dirección
                     let past = bridge.history[brand.rawValue] ?? []
                     if !past.isEmpty {
                         Menu {
@@ -412,10 +420,21 @@ struct BrandSheet: View {
                     }
                 }
             }
+            GridRow {
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                hint(brand.hostHint)
+            }
             if brand.portField != nil {
                 GridRow {
                     Text(t("ui.port")).foregroundStyle(TB.txt2)
                     TextField("", text: $port).font(TB.mono(15)).textFieldStyle(.roundedBorder).frame(width: 110)
+                        .onChange(of: port) { bridge.probe = nil }
+                }
+                if let h = brand.portHint {
+                    GridRow {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        hint(h)
+                    }
                 }
             }
             if brand.inputsField != nil {
@@ -425,6 +444,12 @@ struct BrandSheet: View {
                         ForEach(brand.inputOptions, id: \.self) { Text("\($0)").tag($0) }
                     }
                     .labelsHidden().pickerStyle(.menu).frame(width: 110)
+                }
+                if let h = brand.inputsHint {
+                    GridRow {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        hint(h)
+                    }
                 }
             }
             if brand == .obs {
@@ -454,6 +479,10 @@ struct BrandSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    func hint(_ s: String) -> some View {
+        Text(s).font(.system(size: 12)).foregroundStyle(TB.txt2).fixedSize(horizontal: false, vertical: true)
     }
 
     func probeOK(_ p: ProbeOutcome) -> String {

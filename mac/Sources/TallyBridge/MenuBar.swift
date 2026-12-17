@@ -51,7 +51,7 @@ struct MenuBarView: View {
                 SettingsLink { Text(t("ui.settingsMenu")).frame(maxWidth: .infinity, alignment: .leading) }
                     .buttonStyle(.plain).padding(.horizontal, 10).frame(height: 30)
                 Divider().padding(.vertical, 4)
-                item(t("ui.quit")) { NSApp.terminate(nil) }
+                item(t("ui.quit")) { AppQuit.now() }
             }
         }
         .padding(12)

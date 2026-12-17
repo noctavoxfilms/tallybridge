@@ -280,6 +280,7 @@ func (a *atem) dialLocked() error {
 // quedaban dos conexiones manejando el tally (Anexo C1-3). Ahora el driver avisa la pérdida y el motor
 // crea un driver nuevo: hay una sola conexión.
 func (a *atem) watch() {
+	defer a.s.Recover("atem.watch")
 	t := time.NewTicker(atemCheckEvery.get())
 	defer t.Stop()
 	for {
@@ -322,6 +323,7 @@ func (a *atem) lose() {
 }
 
 func (a *atem) read(c *net.UDPConn) {
+	defer a.s.Recover("atem.read")
 	buf := make([]byte, 2048) // el largo del paquete tiene 11 bits
 	for {
 		n, err := c.Read(buf)
@@ -413,6 +415,17 @@ func (a *atem) receive(c *net.UDPConn, pkt []byte) {
 	}
 }
 
+// atemDeserializeErr: un comando más corto de lo que pide su tipo. El comienzo es el texto de la
+// librería (en inglés también en la 1.5); el resto, y la traducción, van en el catálogo.
+type atemDeserializeErr struct {
+	name      string
+	got, need int
+}
+
+func (e *atemDeserializeErr) Error() string {
+	return fmt.Sprintf("Failed to deserialize command: %s: el cuerpo tiene %d bytes y hacen falta %d", e.name, e.got, e.need)
+}
+
 // restart: restartConnection fuera del vigilante. Después de conectar es una pérdida.
 func (a *atem) restart() {
 	a.mu.Lock()
@@ -468,6 +481,7 @@ func (a *atem) queueAckLocked() bool {
 	}
 	c, gen := a.conn, a.ackGen
 	a.ackTimer = time.AfterFunc(atemAckDelay, func() {
+		defer a.s.Recover("atem.ack")
 		a.mu.Lock()
 		if a.closed || a.conn != c || a.ackGen != gen {
 			a.mu.Unlock()
@@ -505,7 +519,7 @@ func (a *atem) commands(c *net.UDPConn, payload []byte) {
 		return
 	}
 	var cmds []cmd
-	var errs []string
+	var errs []error
 	// Igual que la librería: «> 8», así que un comando de 8 bytes justo al final no se lee.
 	for len(payload) > 8 {
 		size := int(binary.BigEndian.Uint16(payload[0:2]))
@@ -525,8 +539,7 @@ func (a *atem) commands(c *net.UDPConn, payload []byte) {
 		}
 		if len(body) < need {
 			// La librería tira RangeError al leer fuera del cuerpo y lo avisa como 'error'.
-			errs = append(errs, fmt.Sprintf("Failed to deserialize command: %s: el cuerpo tiene %d bytes y hacen falta %d",
-				name, len(body), need))
+			errs = append(errs, &atemDeserializeErr{name, len(body), need})
 			continue
 		}
 		if name == "_ver" {
@@ -539,7 +552,7 @@ func (a *atem) commands(c *net.UDPConn, payload []byte) {
 	var failErr error
 	if len(errs) > 0 && !a.ready {
 		// En la 1.5, un 'error' antes de conectar rechazaba la conexión con ese texto.
-		failErr = errors.New(errs[0])
+		failErr = errs[0]
 	}
 
 	// Un _ver es el comienzo de una sesión: estado nuevo y sin avisos hasta el próximo InCm.
@@ -586,7 +599,9 @@ func (a *atem) commands(c *net.UDPConn, payload []byte) {
 	a.mu.Unlock()
 
 	for _, e := range errs {
-		a.s.Log("ATEM error: "+e, "error", "", nil)
+		d := e.(*atemDeserializeErr)
+		a.s.Log("ATEM error: "+e.Error(), "error", "logAtemDeserialize",
+			map[string]any{"cmd": d.name, "got": d.got, "need": d.need})
 	}
 	if failErr != nil {
 		a.finish(failErr)
@@ -598,7 +613,7 @@ func (a *atem) commands(c *net.UDPConn, payload []byte) {
 		// (en la 1.5 devolvía device: null; Anexo C1-19).
 		a.s.Device(model)
 		if n := a.s.Scenes(scenes, autoMap); n > 0 {
-			a.s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", n), "success", "", nil)
+			a.s.Log(fmt.Sprintf("Auto-mapeados %d inputs → cámaras", n), "success", "logAutoMapped", map[string]any{"n": n})
 		}
 		if hasME {
 			a.s.TallyMulti(pgm, pvw)

@@ -189,7 +189,7 @@ func (o *obs) Connect(ctx context.Context, cfg Config, s *Sink) error {
 	if ver == "" {
 		ver = "?"
 	}
-	s.Log(fmt.Sprintf("OBS WebSocket v%s detectado", ver), "info", "", nil)
+	s.Log(fmt.Sprintf("OBS WebSocket v%s detectado", ver), "info", "logObsDetected", map[string]any{"version": ver})
 	ident := map[string]any{"rpcVersion": obsRPCVersion, "eventSubscriptions": obsEventsScenes | obsEventsUI}
 	if hello.Authentication != nil {
 		if cfg.ObsPassword == "" {
@@ -227,7 +227,7 @@ func (o *obs) Connect(ctx context.Context, cfg Config, s *Sink) error {
 
 	err = o.initialState(scP, scErr, pgP, pgErr, pvP, pvErr)
 	if err != nil {
-		s.Log("Error leyendo estado inicial: "+err.Error(), "warn", "", nil)
+		s.Log("Error leyendo estado inicial: "+err.Error(), "warn", "logInitialStateFail", map[string]any{"error": err.Error()})
 	}
 	o.startEvents()
 
@@ -455,6 +455,7 @@ func (o *obs) reply(raw json.RawMessage) {
 // ── Lectura, eventos y latido ───────────────────────────────────
 
 func (o *obs) read(conn *websocket.Conn) {
+	defer o.s.Recover("obs.read")
 	for {
 		_, b, err := conn.Read(context.Background())
 		if err != nil {
@@ -497,6 +498,7 @@ func (o *obs) queueEvent(ev obsEvent) {
 func (o *obs) startEvents() { o.evStart.Do(func() { go o.runEvents() }) }
 
 func (o *obs) runEvents() {
+	defer o.s.Recover("obs.events")
 	for {
 		o.evMu.Lock()
 		if len(o.events) == 0 {
@@ -574,6 +576,7 @@ func (o *obs) handleEvent(ev obsEvent) {
 // recheckPreview: si el preview de OBS no es el que se conoce, se aplica. Sin modo estudio OBS
 // contesta con un error y no se hace nada.
 func (o *obs) recheckPreview() {
+	defer o.s.Recover("obs.recheckPreview")
 	if o.isClosed() {
 		return
 	}
@@ -594,6 +597,7 @@ func (o *obs) recheckPreview() {
 }
 
 func (o *obs) reloadScenes() {
+	defer o.s.Recover("obs.reloadScenes")
 	o.listMu.Lock()
 	defer o.listMu.Unlock()
 	data, err := o.call("GetSceneList")
@@ -607,6 +611,7 @@ func (o *obs) reloadScenes() {
 }
 
 func (o *obs) keepalive(conn *websocket.Conn) {
+	defer o.s.Recover("obs.keepalive")
 	t := time.NewTicker(obsKeepalive.get())
 	defer t.Stop()
 	for {
@@ -626,6 +631,7 @@ func (o *obs) keepalive(conn *websocket.Conn) {
 			return
 		}
 		go func() {
+			defer o.s.Recover("obs.ping")
 			ctx, cancel := context.WithTimeout(context.Background(), obsKeepalive.get())
 			defer cancel()
 			_ = conn.Ping(ctx) // la respuesta (pong) la anota OnPongReceived

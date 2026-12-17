@@ -177,7 +177,7 @@ func (o *osee) send(c gspCmd) {
 	}
 	_ = conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
 	if _, err := conn.Write(gspPack(c)); err != nil {
-		o.s.Log("Osee send error: "+err.Error(), "warn", "", nil)
+		o.s.Log("Osee send error: "+err.Error(), "warn", "logSendError", map[string]any{"name": "Osee", "error": err.Error()})
 	}
 }
 
@@ -228,6 +228,7 @@ func (o *osee) Connect(ctx context.Context, cfg Config, s *Sink) error {
 }
 
 func (o *osee) keepalive() {
+	defer o.s.Recover("osee.keepalive")
 	t := time.NewTicker(oseeKeepalive.get())
 	defer t.Stop()
 	for {
@@ -253,6 +254,7 @@ func (o *osee) keepalive() {
 }
 
 func (o *osee) read(conn net.Conn) {
+	defer o.s.Recover("osee.read")
 	r := bufio.NewReaderSize(conn, 16<<10)
 	chunk := make([]byte, 16<<10)
 	var buf []byte
@@ -280,7 +282,7 @@ func (o *osee) read(conn net.Conn) {
 				return
 			}
 			if !errors.Is(err, net.ErrClosed) && !errors.Is(err, io.EOF) {
-				o.s.Log("Osee error: "+err.Error(), "warn", "", nil)
+				o.s.Log("Osee error: "+err.Error(), "warn", "logDeviceError", map[string]any{"name": "Osee", "error": err.Error()})
 			}
 			o.s.Log("Osee GoStream desconectado", "warn", "logDisconnected", map[string]any{"name": "Osee GoStream"})
 			o.Close()
@@ -381,7 +383,7 @@ func (o *osee) handle(m gspMsg) {
 	case "deviceName":
 		label := jsString(first(v))
 		o.s.Device(label)
-		o.s.Log("Osee: "+label, "info", "", nil)
+		o.s.Log("Osee: "+label, "info", "logOseeDevice", map[string]any{"device": label})
 
 	case "inputMode":
 		mode := jsNumber(first(v))

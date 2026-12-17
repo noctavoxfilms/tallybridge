@@ -33,6 +33,15 @@ type Sink struct {
 
 func (s *Sink) live() bool { return s != nil && s.e != nil && s.e.isCurrent(s.id) }
 
+// Recover: con defer al empezar cada goroutine del driver (where: marca y goroutine, «obs.read»).
+// Nuevo en la 2.0 (C1-15): un panic ahí ya no cierra la app. Se anota, se apaga el tally de esta
+// conexión y queda desconectada con el error (recover.go). De una conexión vieja solo se anota.
+func (s *Sink) Recover(where string) {
+	if r := recover(); r != nil && s != nil && s.e != nil {
+		s.e.panicked(where, r, s.id)
+	}
+}
+
 // Mapping devuelve una copia del mapeo actual (escena → cámara).
 func (s *Sink) Mapping() map[string]int {
 	if !s.live() {

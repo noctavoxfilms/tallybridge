@@ -76,10 +76,11 @@ func TestVmixConnectAndTally(t *testing.T) {
 	if l := ovFindLog(t, logs, "Conectado a vMix ✓"); l.Key != "logConnected" || l.Params["name"] != "vMix" {
 		t.Fatalf("conectado: %+v", l)
 	}
-	if l := ovFindLog(t, logs, "Auto-mapeados 8 inputs → cámaras"); l.Key != "" || l.Type != "success" {
+	if l := ovFindLog(t, logs, "Auto-mapeados 8 inputs → cámaras"); l.Key != "logAutoMapped" || l.Type != "success" ||
+		l.Params["n"] != float64(8) {
 		t.Fatalf("auto-mapeo: %+v", l)
 	}
-	if l := ovFindLog(t, logs, "vMix: suscripción a tally activa ✓"); l.Key != "" || l.Type != "success" {
+	if l := ovFindLog(t, logs, "vMix: suscripción a tally activa ✓"); l.Key != "logVmixSubscribed" || l.Type != "success" {
 		t.Fatalf("suscripción: %+v", l)
 	}
 

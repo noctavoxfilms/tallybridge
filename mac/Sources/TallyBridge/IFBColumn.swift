@@ -49,6 +49,11 @@ struct IFBColumn: View {
             }
         case .eventEnded:
             IFBStripe(text: t("ui.ifbEventEndedStripe")) { EmptyView() }
+        case .micDenied:
+            IFBStripe(text: t("ui.ifbMicDeniedStripe")) {
+                OnOrangeButton(title: t("ui.openSettings")) { NSWorkspace.shared.open(IFBColumn.micSettings) }
+                OnOrangeButton(title: t("ui.retry")) { ifb.retryInput() }
+            }
         case .failed(let msg):
             IFBStripe(text: msg) {
                 if msg == t("ui.ifbMicDenied") {
@@ -179,8 +184,14 @@ struct IFBColumn: View {
                     Text(dbText(db))
                 case .connected(let n):
                     Text(t("ui.ifbCueConnected", ["name": n])).foregroundStyle(TB.txt2)
+                case .directorConnecting(let n):
+                    Text(t("ui.ifbCueDirectorConnecting", ["name": n])).foregroundStyle(TB.txt2)
                 case .standby:
                     Text(t("ui.ifbCueStandby")).foregroundStyle(TB.txt2)
+                case .connecting:
+                    Text(t("ui.ifbCueConnecting")).foregroundStyle(TB.txt2)
+                case .unavailable:
+                    Text(t("ui.ifbCueUnavailable")).foregroundStyle(TB.orange).fontWeight(.semibold)
                 case .off:
                     Text(t("ui.ifbCueOff")).foregroundStyle(TB.txt3)
                 }
@@ -240,6 +251,7 @@ struct IFBColumn: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(ifb.listening ? t("ui.ifbListenStop") : t("ui.ifbListen"))
                 .disabled(!ifb.publishing)
                 Button { ifb.stop() } label: {
                     Text(t("ui.ifbStop")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(hex: 0xFF6B6B))
@@ -248,6 +260,7 @@ struct IFBColumn: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(t("ui.ifbStop"))
             }
         } else {
             let ready = Bridge.shared.hasEvent
@@ -256,6 +269,8 @@ struct IFBColumn: View {
             }
             .tbProminent()
             .controlSize(.large)
+            .accessibilityLabel(t("ui.ifbStart"))
+            .accessibilityHint(ready ? "" : t("ui.ifbNeedEvent"))
             .disabled(!ready)
             .help(ready ? "" : t("ui.ifbNeedEvent"))
         }
@@ -373,7 +388,11 @@ struct InputsPopover: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(t("ui.ifbNoInputChosen"))
+        .accessibilityValue(t("ui.ifbCueOnly"))
         .accessibilityAddTraits(selected ? .isSelected : [])
+        // IFBST-36: dentro del menú, los botones no exponían ninguna acción (VoiceOver no podía elegir).
+        .accessibilityAction { ifb.clearInput() }
     }
 
     func row(_ o: InputOption) -> some View {
@@ -395,7 +414,10 @@ struct InputsPopover: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(o.title)
+        .accessibilityValue(o.subtitle)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction { ifb.select(o.choice) }
     }
 }
 

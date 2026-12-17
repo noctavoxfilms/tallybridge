@@ -70,11 +70,15 @@ private extension View {
 struct BrandMark: View {
     var size: CGFloat = 21
     var body: some View {
-        (Text("TALLY").foregroundStyle(.white) + Text("BRIDGE").foregroundStyle(TB.red))
-            .font(TB.title(size))
-            .tracking(size * 0.08)
-            .padding(.horizontal, 6)
-            .accessibilityLabel("TallyBridge")
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            (Text("TALLY").foregroundStyle(.white) + Text("BRIDGE").foregroundStyle(TB.red))
+                .font(TB.title(size))
+                .tracking(size * 0.08)
+                .accessibilityLabel("TallyBridge")
+            Text(Bridge.shared.version).font(.system(size: 12)).foregroundStyle(TB.txt2)
+                .accessibilityLabel(t("ui.versionLabel", ["v": Bridge.shared.version]))
+        }
+        .padding(.horizontal, 6)
     }
 }
 
@@ -202,6 +206,7 @@ struct EventSheet: View {
                     .font(TB.mono(17))
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
+                Text(t("hint.room")).font(.system(size: 13)).foregroundStyle(TB.txt2)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(t("ui.switcherKey")).font(.system(size: 14)).foregroundStyle(TB.txt2)
@@ -220,6 +225,8 @@ struct EventSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(t("ui.serverUrl")).font(.system(size: 14)).foregroundStyle(TB.txt2)
                     TextField("https://tallycomm.com", text: $url).textFieldStyle(.roundedBorder).font(TB.mono(14))
+                    Text(t("hint.serverUrl")).font(.system(size: 13)).foregroundStyle(TB.txt2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 6)
             }

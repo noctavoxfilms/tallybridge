@@ -11,13 +11,17 @@ package core
 //	probe       {switcher, host, port?, password?} → /api/probe (bloquea ~1 s)
 //	discover    {brands?}           → /api/discover     (bloquea unos segundos)
 //	ifbConfig   {room, apiKey}      → /api/ifb/config
-//	ifbToken    {room?, apiKey?}    → /api/ifb/token
-//	ifbCueToken {room?, apiKey?}    → /api/ifb/cue-token
-//	ifbCueState {room?, apiKey?}    → /api/ifb/cue-state
+//	ifbReturnGrant {refresh?}       → token del retorno IFB (Program-Minus), errores con clave (ifb.go)
+//	ifbCueGrant                     → token de la sala del Cue del Director (ifb.go)
+//	ifbCueLease                     → qué Director tiene el Cue (ifb.go)
 //	shutdown    {reason?}           → apagar el tally antes de salir
 //	catalog                         → los textos en español e inglés (i18n/catalogo.json)
 //
 // Los eventos (status, scenes, log, tally) se leen con NextEvent.
+//
+// Nuevo en la 2.0 (C1-15): un panic adentro de una llamada no cierra la app. Vuelve como error
+// («Error interno en call:<método>: …»), se anota en el registro, se apaga el tally y la conexión queda
+// desconectada (recover.go).
 
 import (
 	"encoding/json"
@@ -25,7 +29,22 @@ import (
 	"fmt"
 )
 
-func (e *Engine) Call(method string, args []byte) (any, error) {
+func (e *Engine) Call(method string, args []byte) (res any, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			res, err = nil, e.panicked("call:"+method, r, 0)
+		}
+	}()
+	if callTestHook != nil {
+		callTestHook(method)
+	}
+	return e.call(method, args)
+}
+
+// callTestHook: solo para las pruebas (una llamada que falla adentro). Siempre nil en la app.
+var callTestHook func(method string)
+
+func (e *Engine) call(method string, args []byte) (any, error) {
 	if len(args) == 0 {
 		args = []byte("{}")
 	}
@@ -128,21 +147,6 @@ func (e *Engine) Call(method string, args []byte) (any, error) {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
 		return map[string]any{"ok": true}, nil
-
-	case "ifbToken", "ifbCueToken", "ifbCueState":
-		var a struct {
-			Room   string `json:"room"`
-			APIKey string `json:"apiKey"`
-		}
-		_ = json.Unmarshal(args, &a)
-		switch method {
-		case "ifbToken":
-			return e.IFBToken(a.Room, a.APIKey), nil
-		case "ifbCueToken":
-			return e.IFBCue("token", a.Room, a.APIKey), nil
-		default:
-			return e.IFBCue("state", a.Room, a.APIKey), nil
-		}
 
 	// IFB de la app nativa: pedidos ya revisados y errores con su clave del catálogo (ifb.go).
 	case "ifbReturnGrant":

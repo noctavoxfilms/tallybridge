@@ -83,12 +83,18 @@ func TestAVMatrixConnectAndTally(t *testing.T) {
 	if l.Key != "logConnecting" || rgbAvmParams(l) != `{"name":"AVMatrix","target":"`+target+`"}` {
 		t.Fatalf("línea de conexión: %+v", l)
 	}
-	rgbAvmFindLog(t, logs, fmt.Sprintf("AVMatrix UDP socket bound to :%d", rx))
-	if l := rgbAvmFindLog(t, logs, "AVMatrix respondió ✓"); l.Type != "success" || l.Key != "" {
+	// El texto de cada línea es el de la 1.5; la clave es nueva en la 2.0 (I18N-06: en la 1.5 estas
+	// líneas no tenían clave y se veían en español con la ventana en inglés).
+	if l := rgbAvmFindLog(t, logs, fmt.Sprintf("AVMatrix UDP socket bound to :%d", rx)); l.Key != "logUdpBound" ||
+		rgbAvmParams(l) != fmt.Sprintf(`{"name":"AVMatrix","port":%d}`, rx) {
+		t.Fatalf("socket: %+v", l)
+	}
+	if l := rgbAvmFindLog(t, logs, "AVMatrix respondió ✓"); l.Type != "success" || l.Key != "logDeviceAnswered" ||
+		rgbAvmParams(l) != `{"name":"AVMatrix"}` {
 		t.Fatalf("respondió: %+v", l)
 	}
-	// En la 1.5 esta línea no tiene clave (a diferencia de RGBlink).
-	if l := rgbAvmFindLog(t, logs, "Auto-mapeados 4 inputs → cámaras"); l.Key != "" || l.Type != "success" {
+	if l := rgbAvmFindLog(t, logs, "Auto-mapeados 4 inputs → cámaras"); l.Key != "logAutoMapped" || l.Type != "success" ||
+		rgbAvmParams(l) != `{"n":4}` {
 		t.Fatalf("auto-mapeo: %+v", l)
 	}
 

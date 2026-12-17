@@ -10,6 +10,8 @@ final class CueLink {
     private(set) var connected = false
     private(set) var director: String?
     private(set) var mixed = false
+    /// CUE-06: el último sondeo del lease falló (con el motivo, traducido). Nil si respondió bien.
+    private(set) var leaseError: String?
 
     private let mixer: IFBMixer
     private let renderer: CueRenderer
@@ -40,6 +42,7 @@ final class CueLink {
         detach()
         director = nil
         connected = false
+        leaseError = nil
         let r = room
         room = nil; events = nil
         if let r { Task { await r.disconnect() } }
@@ -62,6 +65,7 @@ final class CueLink {
         guard g == gen, running else { return }
         guard let d = raw as? [String: Any], d["ok"] as? Bool == true,
               let token = d["token"] as? String, let url = d["livekitUrl"] as? String else {
+            leaseError = Self.errorText(raw as? [String: Any]) // D-24: el motivo se ve y queda en el registro
             return connectSoon(after: 5) // CUE-04: reintenta en 5 s
         }
         trackName = d["trackName"] as? String ?? IFBNames.cueTrack
@@ -71,15 +75,17 @@ final class CueLink {
         room = r
         wire(ev, g)
         do {
-            try await r.connect(url: url, token: token, connectOptions: ConnectOptions(autoSubscribe: false),
+            try await r.connect(url: url, token: token, connectOptions: IFBNames.connectOptions,
                                 roomOptions: RoomOptions(adaptiveStream: false, dynacast: false))
         } catch {
             guard g == gen else { return }
             room = nil; events = nil
+            leaseError = t("ifbErrLiveKit", ["detail": error.localizedDescription])
             return connectSoon(after: 5)
         }
         guard g == gen, running else { await r.disconnect(); return }
         connected = true
+        leaseError = nil
         apply(Self.leaseIdentity(d["lease"]))
         // CUE-05 y D-04: sondeo cada segundo, de a un pedido por vez.
         while running, g == gen, !Task.isCancelled {
@@ -88,11 +94,22 @@ final class CueLink {
             let l = try? await Engine.shared.call("ifbCueLease")
             guard running, g == gen else { return }
             if let l = l as? [String: Any], l["ok"] as? Bool == true {
+                leaseError = nil
                 apply(Self.leaseIdentity(l))
             } else {
-                apply(nil) // CUE-06: sin lease conocido, el programa vuelve sin duck
+                // CUE-06: sin lease conocido, el programa vuelve sin duck, y la línea dice «no disponible».
+                leaseError = Self.errorText(l as? [String: Any])
+                apply(nil)
             }
         }
+    }
+
+    /// D-24: el motivo del motor (clave del catálogo) en el idioma elegido.
+    private static func errorText(_ d: [String: Any]?) -> String {
+        guard let d, let key = d["key"] as? String, !key.isEmpty else { return t("ifbErrBadResponse") }
+        var p = d["params"] as? [String: Any] ?? [:]
+        if p["detail"] == nil { p["detail"] = d["detail"] ?? "" }
+        return t(key, p)
     }
 
     private static func leaseIdentity(_ v: Any?) -> String? {
@@ -114,9 +131,11 @@ final class CueLink {
             guard let self, g == self.gen, self.wanted(p, pub), let t = pub.track as? RemoteAudioTrack else { return }
             self.attach(t)
         }
-        ev.onUnsubscribed = { [weak self] _, pub in
-            guard let self, g == self.gen, let t = self.track, pub.track === t || pub.track == nil else { return }
-            self.detach() // CUE-10
+        ev.onUnsubscribed = { [weak self] p, pub in
+            guard let self, g == self.gen, let t = self.track else { return }
+            // CUE-10: solo si es la pista del Director elegido (sin pista, por su nombre y su dueño).
+            let ours = pub.track === t || (pub.track == nil && p.identity?.stringValue == self.director && pub.name == self.trackName)
+            if ours { self.detach() }
         }
         ev.onDisconnect = { [weak self] _ in
             guard let self, g == self.gen, self.running else { return }
@@ -124,6 +143,7 @@ final class CueLink {
             self.detach()
             self.director = nil
             self.connected = false
+            self.leaseError = nil
             self.room = nil; self.events = nil
             self.connectSoon(after: 5)
         }
