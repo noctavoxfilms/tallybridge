@@ -135,6 +135,18 @@ final class IFBController {
     /// La entrada elegida ya no está conectada (se recuerda por UID, D-16).
     var choiceMissing: Bool { choice != nil && currentOption == nil }
 
+    /// Sin audio de programa: el retorno lleva solo el Cue del Director (Javier, 17 dic 2026: el programa
+    /// es opcional, depende del uso). Con la ruta activa, el programa sale de la mezcla al instante.
+    func clearInput() {
+        choice = nil
+        UserDefaults.standard.removeObject(forKey: "ifbInput")
+        showInputs = false
+        if case .failed = problem { problem = nil }
+        if case .inputLost = problem { problem = nil }
+        stopCapture()
+        graph?.program.reset()
+    }
+
     func select(_ c: InputChoice) {
         choice = c
         if let d = try? JSONEncoder().encode(c) { UserDefaults.standard.set(d, forKey: "ifbInput") }
@@ -239,7 +251,8 @@ final class IFBController {
 
     func start(auto: Bool = false) {
         guard phase == .off || phase == .retrying else { return }
-        guard let c = choice, currentOption != nil else { if !auto { showInputs = true }; return }
+        // El programa es opcional: sin entrada, el retorno lleva solo el Cue del Director.
+        let c = choice
         guard Bridge.shared.hasEvent else { problem = .failed(t("ui.ifbNeedEvent")); return }
         generation += 1
         let gen = generation
@@ -273,8 +286,11 @@ final class IFBController {
         }
     }
 
-    private func run(_ c: InputChoice, gen: Int, auto: Bool) async {
-        guard await AudioCapture.ensurePermission() else { return fail(t("ui.ifbMicDenied"), gen) }
+    private func run(_ c: InputChoice?, gen: Int, auto: Bool) async {
+        // El permiso de micrófono solo hace falta para leer una entrada de programa.
+        if c != nil {
+            guard await AudioCapture.ensurePermission() else { return fail(t("ui.ifbMicDenied"), gen) }
+        }
 
         // 1. Token del retorno (TOK-04 a TOK-06).
         guard let grant = await grantReturn(refresh: false), gen == generation else { return }
@@ -317,9 +333,6 @@ final class IFBController {
         step(.opening)
         g.program.reset()
         restartCapture()
-        guard capture != nil else {
-            return fail(t("ifbErrInput", ["detail": c.name]), gen)
-        }
 
         // 5. Publicar (IFB-27, IFB-28): Opus 48 kbps, mono, como la 1.5.
         do {
@@ -340,7 +353,17 @@ final class IFBController {
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "IFB para Talent")
         updateTimer()
         updateListeners()
-        Bridge.shared.addLocal("logIfbStarted", ["input": c.name], "success")
+        if let c {
+            Bridge.shared.addLocal("logIfbStarted", ["input": c.name], "success")
+            // La entrada elegida no abrió (desenchufada o con error): el Cue sigue llegando, y la entrada
+            // se reabre sola cuando vuelva (D-01).
+            if capture == nil {
+                problem = .inputLost(Date())
+                Bridge.shared.addLocal("logIfbInputLost", ["input": c.name], "warn")
+            }
+        } else {
+            Bridge.shared.addLocal("logIfbStartedCueOnly", [:], "success")
+        }
 
         // 6. El Cue del Director (D-03: solo con la ruta activa).
         let link = CueLink(mixer: g.mixer)

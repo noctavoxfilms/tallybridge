@@ -17,7 +17,8 @@ fi
 echo "$OUT" | grep -E "warning:" | grep -v deprecated | sed -E "s/: FixIt.*//" | sort -u | head -20 || true
 BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/TallyBridge
 test -x "$BIN"
-APP="dist.noindex/TallyBridge.app"
+# TB_APP: armar en otra carpeta (p. ej. para no tocar una copia que está abierta).
+APP="${TB_APP:-dist.noindex/TallyBridge.app}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/brand"
 cp "$BIN" "$APP/Contents/MacOS/TallyBridge"

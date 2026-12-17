@@ -150,7 +150,9 @@ struct IFBColumn: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(t("ui.ifbProgram")).font(.system(size: 15, weight: .semibold))
                 Spacer()
-                if inputLost || (ifb.choiceMissing && !live) {
+                if ifb.choice == nil {
+                    Text(t("ui.ifbProgramNotSent")).foregroundStyle(TB.txt2)
+                } else if inputLost || (ifb.choiceMissing && !live) {
                     Text(t("ui.ifbNoSignal")).foregroundStyle(TB.orange).fontWeight(.semibold)
                 } else {
                     Text(dbText(db))
@@ -158,10 +160,10 @@ struct IFBColumn: View {
                 }
             }
             .font(.system(size: 14).monospacedDigit())
-            MeterBar(db: inputLost ? -120 : db, peak: inputLost ? -120 : peak, ghost: ghost)
+            MeterBar(db: inputLost || ifb.choice == nil ? -120 : db, peak: inputLost || ifb.choice == nil ? -120 : peak, ghost: ghost)
                 .accessibilityElement()
                 .accessibilityLabel(t("ui.ifbProgram"))
-                .accessibilityValue(inputLost ? t("ui.ifbNoSignal") : dbText(db))
+                .accessibilityValue(ifb.choice == nil ? t("ui.ifbProgramNotSent") : inputLost ? t("ui.ifbNoSignal") : dbText(db))
         }
     }
 
@@ -248,14 +250,14 @@ struct IFBColumn: View {
                 .buttonStyle(.plain)
             }
         } else {
-            let ready = ifb.currentOption != nil && Bridge.shared.hasEvent
+            let ready = Bridge.shared.hasEvent
             Button { ifb.start() } label: {
                 Text(t("ui.ifbStart")).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 30)
             }
             .tbProminent()
             .controlSize(.large)
             .disabled(!ready)
-            .help(ready ? "" : (Bridge.shared.hasEvent ? t("ui.ifbChooseInput") : t("ui.ifbNeedEvent")))
+            .help(ready ? "" : t("ui.ifbNeedEvent"))
         }
     }
 }
@@ -336,6 +338,7 @@ struct InputsPopover: View {
             }
             ScrollView {
                 VStack(spacing: 0) {
+                    noProgramRow
                     ForEach(ifb.options) { o in row(o) }
                 }
             }
@@ -349,6 +352,28 @@ struct InputsPopover: View {
         }
         .frame(width: 352)
         .background(TB.s1)
+    }
+
+    /// Primera opción: sin audio de programa, solo el Cue del Director.
+    var noProgramRow: some View {
+        let selected = ifb.choice == nil
+        return Button { ifb.clearInput() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(TB.blueText)
+                    .opacity(selected ? 1 : 0).frame(width: 16)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(t("ui.ifbNoInputChosen")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(t("ui.ifbCueOnly")).font(.system(size: 13)).foregroundStyle(TB.txt2).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 50)
+            .overlay(alignment: .bottom) { Rectangle().fill(TB.s2).frame(height: 1) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     func row(_ o: InputOption) -> some View {
