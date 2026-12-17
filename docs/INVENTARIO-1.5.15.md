@@ -11,6 +11,24 @@ terminada cuando cada casilla de las tres partes está hecha y probada.** Lo que
 | C | [INVENTARIO-1.5.15-C-ifb.md](INVENTARIO-1.5.15-C-ifb.md) | `ifb-return.js`, `ifb-cue.js`: retorno Program-Minus, Cue del Director, tokens, estados | 122 |
 | | | **Total** | **473** |
 
+## Estado al 17 dic 2026
+
+Revisión de cada función contra el código de la 2.0 (rama `v2-nativa`, commit `c56b82d`), con las pruebas de Go y de
+Swift y las pruebas de punta a punta de las sesiones 50 y 51 (`TallyComm/docs/HISTORIAL.md`). Cada línea lleva su
+nota «Revisión 2.0 (17 dic 2026)»; los anexos, al final de cada parte.
+
+| Parte | Funciones | Hechas y probadas | Hechas, sin prueba | Cambian | No aplican | Parciales | Faltan |
+|---|---|---|---|---|---|---|---|
+| A · motor | 220 | 130 | 31 | 34 | 17 | 7 | 1 |
+| B · ventana | 131 | 34 | 17 | 53 | 10 | 15 | 2 |
+| C · IFB | 122 | 55 | 20 | 20 | 16 | 7 | 4 |
+| **Total** | **473** | **219** | **68** | **107** | **43** | **29** | **7** |
+
+- **Cambian**: la 2.0 lo hace distinto a propósito (diseño aprobado o una decisión D-xx). **No aplican**: dependían del
+  servidor local, de Electron o de Windows. Quedan sin marcar hasta que Javier las apruebe; entonces se marcan con
+  «Aprobado por Javier (fecha)». Las de Windows vuelven con la app de Windows.
+- Solo la Osee se probó con el equipo real; las otras siete marcas, con simuladores.
+
 ## Cómo se usa
 
 - Cada función tiene un ID (`OSE-12`, `SWU-03`, `CUE-07`) para citarla: «falta OSE-12».
