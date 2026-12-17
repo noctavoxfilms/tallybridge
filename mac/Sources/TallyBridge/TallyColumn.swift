@@ -158,6 +158,7 @@ struct InputsList: View {
         }
         .overlay(alignment: .top) { Rectangle().fill(TB.s2).frame(height: 1) }
         .frame(maxWidth: .infinity, alignment: .top)
+        .accessibilityElement(children: .contain) // VoiceOver lee una columna entera y después la otra
     }
 
     func row(_ s: SceneItem, index: Int) -> some View {
@@ -229,7 +230,7 @@ struct SetupTally: View {
             HStack(spacing: 12) {
                 Text(t("ui.onThisNetwork")).font(.system(size: 16, weight: .semibold))
                 if bridge.searched && !bridge.discovering {
-                    Text(t("ui.foundCount", ["n": bridge.found.count])).font(.system(size: 14)).foregroundStyle(TB.txt2)
+                    Text(t(bridge.found.count == 1 ? "ui.foundOne" : "ui.foundCount", ["n": bridge.found.count])).font(.system(size: 14)).foregroundStyle(TB.txt2)
                 }
                 Spacer()
                 if bridge.discovering {

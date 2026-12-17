@@ -180,8 +180,11 @@ final class Bridge {
         history = d["history"] as? [String: [String]] ?? history
         if let s = config["switcher"] as? String, let b = Brand(rawValue: s) { brand = b }
         // Se cortó sola (no la desconectó el operador): la pantalla de operación sigue, con la franja.
-        if wasConnected && !connected && !manualDisconnect { lostAt = Date() }
-        if connected { lostAt = nil; connectError = nil; manualDisconnect = false }
+        // Lo de «a mano» lo dice el motor: un estado viejo que llega tarde no puede deshacerlo.
+        let manual = d["manual"] as? Bool ?? false
+        if wasConnected && !connected && !manual { lostAt = Date() }
+        if connected || manual { lostAt = nil }
+        if connected { connectError = nil }
         statusLoaded = true
     }
 
@@ -308,10 +311,7 @@ final class Bridge {
         connect(brand, host: host(brand), port: port(brand), inputs: inputs(brand))
     }
 
-    private var manualDisconnect = false
-
     func disconnect() {
-        manualDisconnect = true
         lostAt = nil
         Task { _ = try? await Engine.shared.call("disconnect") }
     }

@@ -343,7 +343,8 @@
   "ui.lnBlocked": "macOS no deja que TallyBridge use la red local. Actívalo en Ajustes del Sistema, Privacidad y seguridad, Red local.",
   "ui.started": "TallyBridge {v} abierto.",
   "logShutdownClear": "Apagando el tally antes de salir ({reason})",
-  "logObsSceneRenamed": "OBS: la escena «{old}» (cámara {cam}) ahora se llama «{new}»: hay que volver a asignarle la cámara"
+  "logObsSceneRenamed": "OBS: la escena «{old}» (cámara {cam}) ahora se llama «{new}»: hay que volver a asignarle la cámara",
+  "ui.foundOne": "1 encontrada"
  },
  "en": {
   "disconnected": "DISCONNECTED",
@@ -689,6 +690,7 @@
   "ui.lnBlocked": "macOS isn't letting TallyBridge use the local network. Turn it on in System Settings, Privacy & Security, Local Network.",
   "ui.started": "TallyBridge {v} opened.",
   "logShutdownClear": "Switching off the tally before quitting ({reason})",
-  "logObsSceneRenamed": "OBS: scene \"{old}\" (camera {cam}) is now called \"{new}\": assign its camera again"
+  "logObsSceneRenamed": "OBS: scene \"{old}\" (camera {cam}) is now called \"{new}\": assign its camera again",
+  "ui.foundOne": "1 found"
  }
 }

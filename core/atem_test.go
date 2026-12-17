@@ -379,7 +379,7 @@ func TestAtemAutoMapGap(t *testing.T) {
 	})
 	e := newTestEngine(t, tc.URL)
 	connectAtem(t, e)
-	tc.waitPosts(t, "program [1]")
+	tc.waitPosts(t, "program [1]", "preview [2]")
 	m := e.mappingCopy()
 	if _, ok := m["input_3"]; ok {
 		t.Fatalf("input_3 no existe y quedó mapeada: %v", m)
