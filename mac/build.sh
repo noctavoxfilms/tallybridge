@@ -21,6 +21,14 @@ APP="dist.noindex/TallyBridge.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/brand"
 cp "$BIN" "$APP/Contents/MacOS/TallyBridge"
+# LiveKit (IFB) trae WebRTC y su núcleo en Rust como frameworks aparte: van en Contents/Frameworks.
+mkdir -p "$APP/Contents/Frameworks"
+for FW in LiveKitWebRTC RustLiveKitFFI; do
+  ditto "$(dirname "$BIN")/$FW.framework" "$APP/Contents/Frameworks/$FW.framework"
+  rm -rf "$APP/Contents/Frameworks/$FW.framework/Headers" "$APP/Contents/Frameworks/$FW.framework/Modules" \
+    "$APP/Contents/Frameworks/$FW.framework/Versions/"*/Headers "$APP/Contents/Frameworks/$FW.framework/Versions/"*/Modules
+done
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/TallyBridge" 2>/dev/null || true
 # Mismo identificador que la 1.5 (PKG-01): así hereda los permisos de Red local y micrófono.
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -64,5 +72,8 @@ if ls fonts/*.ttf >/dev/null 2>&1; then
   cp fonts/*.ttf fonts/OFL*.txt "$APP/Contents/Resources/fonts/" 2>/dev/null || cp fonts/*.ttf "$APP/Contents/Resources/fonts/"
 fi
 ID=$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development/ {print $2; exit}')
-codesign --force --sign "${ID:--}" "$APP"
+# Primero los frameworks, después la app. El permiso de micrófono (audio-input) hace falta con el
+# «hardened runtime» de la notarización; acá no estorba.
+for FW in "$APP"/Contents/Frameworks/*.framework; do codesign --force --sign "${ID:--}" "$FW"; done
+codesign --force --sign "${ID:--}" --entitlements TallyBridge.entitlements "$APP"
 echo "$APP: $(lipo -archs "$APP/Contents/MacOS/TallyBridge")"

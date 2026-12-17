@@ -144,6 +144,18 @@ func (e *Engine) Call(method string, args []byte) (any, error) {
 			return e.IFBCue("state", a.Room, a.APIKey), nil
 		}
 
+	// IFB de la app nativa: pedidos ya revisados y errores con su clave del catálogo (ifb.go).
+	case "ifbReturnGrant":
+		var a struct {
+			Refresh bool `json:"refresh"`
+		}
+		_ = json.Unmarshal(args, &a)
+		return e.IFBReturnGrant(a.Refresh), nil
+	case "ifbCueGrant":
+		return e.IFBCueGrant(), nil
+	case "ifbCueLease":
+		return e.IFBCueLease(), nil
+
 	case "shutdown":
 		var a struct {
 			Reason string `json:"reason"`

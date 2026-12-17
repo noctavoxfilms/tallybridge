@@ -73,6 +73,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Se espera acá mismo (el motor corta a los 2 s): con .terminateLater y una respuesta desde otra
     /// cola, la app apagaba el tally pero no terminaba de salir.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // C-16: con el IFB al aire, primero despublicar y salir de las salas (hasta 2 s), así el Talent
+        // ve que se detuvo en vez de quedarse esperando audio.
+        if IFBController.shared.running {
+            Task { @MainActor in
+                let done = Task { await IFBController.shared.shutdown() }
+                let timeout = Task { try? await Task.sleep(for: .seconds(2)); done.cancel() }
+                _ = await done.value
+                timeout.cancel()
+                _ = try? Engine.shared.callSync("shutdown", ["reason": "exit"])
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
+        }
         _ = try? Engine.shared.callSync("shutdown", ["reason": "exit"])
         return .terminateNow
     }

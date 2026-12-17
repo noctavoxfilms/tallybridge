@@ -4,7 +4,8 @@
 //	go run ./cmd/simular            (en otra terminal)
 //	TALLYBRIDGE_CONFIG=/ruta/prueba.json open -n mac/dist.noindex/TallyBridge.app
 //
-// con tallyUrl http://127.0.0.1:4788 y oseeHost 127.0.0.1 en ese archivo de prueba.
+// con tallyUrl http://127.0.0.1:4788 y oseeHost 127.0.0.1 en ese archivo de prueba. Con -ifb <clave> también
+// contesta los pedidos del IFB (ver sim/ifb.go), con tokens para `livekit-server --dev`.
 package main
 
 import (
@@ -21,7 +22,14 @@ import (
 func main() {
 	every := flag.Duration("cada", 4*time.Second, "cada cuánto cambia la toma")
 	stopAfter := flag.Duration("callar", 0, "deja de contestar después de este tiempo (0 = nunca), para ver el corte")
+	ifbKey := flag.String("ifb", "", "clave del evento para el IFB de mentira (con un livekit-server --dev local); vacío = sin IFB")
 	flag.Parse()
+
+	if *ifbKey != "" {
+		f := sim.NewIFB(*ifbKey)
+		f.Register(http.DefaultServeMux)
+		log.Printf("IFB de mentira con LiveKit en %s (POST /sim/ifb para iniciar el evento)", f.LivekitURL)
+	}
 
 	http.HandleFunc("/api/tally", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)

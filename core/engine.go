@@ -772,6 +772,8 @@ func (e *Engine) SetEvent(url, room, key string) error {
 	pgmS, pvwS, pgm1, pvw1 := e.pgmScenes, e.pvwScenes, e.pgmScene, e.pvwScene
 	e.clearAllLocked() // la cola toma la sala al encolar: esto va a la vieja
 	e.cfg.TallyURL, e.cfg.TallyRoom, e.cfg.TallyAPIKey = url, room, key
+	// El mismo evento para el IFB: si alguien vuelve a abrir la 1.5, usa esta sala y no una vieja.
+	e.cfg.IfbRoom, e.cfg.IfbAPIKey = room, key
 	e.saveLocked()
 	if e.connected && !e.probing {
 		e.pgmScenes, e.pvwScenes, e.pgmScene, e.pvwScene = pgmS, pvwS, pgm1, pvw1
@@ -984,20 +986,22 @@ func errResult(status int, msg string) HTTPResult {
 	return HTTPResult{Status: status, Body: b}
 }
 
-// ifbCreds: la sala y la clave del pedido, o las del IFB, o las del tally.
+// ifbCreds: la sala y la clave del pedido, o las del evento, o las que dejó la 1.5 solo para el IFB.
+// Cambio en la 2.0 (D-11): un solo evento para el tally y el IFB. La 1.5 prefería lo guardado del IFB,
+// que podía ser de otro evento.
 func (e *Engine) ifbCreds(room, apiKey string) (string, string, string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if strings.TrimSpace(room) == "" {
-		room = e.cfg.IfbRoom
+		room = e.cfg.TallyRoom
 		if room == "" {
-			room = e.cfg.TallyRoom
+			room = e.cfg.IfbRoom
 		}
 	}
 	if strings.TrimSpace(apiKey) == "" {
-		apiKey = e.cfg.IfbAPIKey
+		apiKey = e.cfg.TallyAPIKey
 		if apiKey == "" {
-			apiKey = e.cfg.TallyAPIKey
+			apiKey = e.cfg.IfbAPIKey
 		}
 	}
 	base := strings.TrimSpace(e.cfg.TallyURL)

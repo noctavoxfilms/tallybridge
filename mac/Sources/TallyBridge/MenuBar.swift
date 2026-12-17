@@ -32,6 +32,7 @@ struct MenuBarLabel: View {
 
 struct MenuBarView: View {
     private var bridge: Bridge { .shared }
+    private var ifb: IFBController { .shared }
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -42,8 +43,10 @@ struct MenuBarView: View {
                 if !bridge.room.isEmpty { Text(bridge.room).font(TB.mono(14)) }
             }
             mini
+            if ifb.running { ifbRow }
             VStack(alignment: .leading, spacing: 2) {
                 item(t("ui.openApp")) { open() }
+                if ifb.running { item(t("ui.ifbStop")) { ifb.stop() } }
                 if bridge.operating { item(t("ui.disconnectSwitcher")) { bridge.disconnect() } }
                 SettingsLink { Text(t("ui.settingsMenu")).frame(maxWidth: .infinity, alignment: .leading) }
                     .buttonStyle(.plain).padding(.horizontal, 10).frame(height: 30)
@@ -73,6 +76,26 @@ struct MenuBarView: View {
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(t("ui.stripLabel"))
+    }
+
+    /// El IFB en chico: su estado, cuántos Talent escuchan y lo que reciben.
+    var ifbRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("IFB").font(TB.title(16, .heavy)).tracking(0.6)
+                switch ifb.phase {
+                case .publishing: Light(text: t("ui.ifbPublishing"), bg: TB.blue, fg: .black, size: 12)
+                case .reconnecting, .retrying: Light(text: t("ui.ifbReconnectingBlock"), bg: TB.orange, fg: .black, size: 12)
+                default: Light(text: t("ui.ifbStartingBlock"), bg: TB.s2, fg: TB.txt2, size: 12)
+                }
+                Spacer()
+                if ifb.publishing {
+                    Text(t("ui.ifbListeningCount", ["n": ifb.listeners.count])).font(.system(size: 13)).foregroundStyle(TB.txt2)
+                }
+            }
+            if ifb.publishing { MeterBar(db: ifb.levels.outputDb, peak: ifb.levels.outputPeakDb, ghost: nil) }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     func item(_ title: String, _ action: @escaping () -> Void) -> some View {
