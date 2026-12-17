@@ -89,11 +89,11 @@ func New(path, version string) *Engine {
 	e.cancel = cancel
 	go e.runTally(ctx)
 	if err != nil {
-		e.log("No se pudo cargar config: "+err.Error(), "warn", "", nil)
+		e.log("No se pudo cargar la configuración: "+err.Error(), "warn", "logConfigLoadFail", map[string]any{"err": err.Error()})
 	}
 	// Como la 1.5: no conecta sola al abrir. La ventana ofrece la sesión anterior con un clic.
 	if e.cfg.Switcher != "" && strings.TrimSpace(e.cfg.TallyRoom) != "" {
-		e.log("Sesión anterior disponible: "+e.cfg.Switcher, "info", "", nil)
+		e.log("Sesión anterior disponible: "+e.cfg.Switcher, "info", "logPrevSession", map[string]any{"name": e.cfg.Switcher})
 	}
 	return e
 }
@@ -683,7 +683,7 @@ func (e *Engine) rememberHostLocked(sw string) {
 func (e *Engine) saveLocked() {
 	s := saved{Config: e.cfg, Mapping: e.mapping, History: e.history}
 	if err := s.save(e.path); err != nil {
-		e.log("No se pudo guardar config: "+err.Error(), "warn", "", nil)
+		e.log("No se pudo guardar la configuración: "+err.Error(), "warn", "logConfigSaveFail", map[string]any{"err": err.Error()})
 	}
 }
 
