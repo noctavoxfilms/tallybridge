@@ -104,12 +104,63 @@ public sealed partial class MainWindow : Window
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var ancho = Math.Min((int)(1200 * escala), (int)(area.Width * 0.94));
         var alto = Math.Min((int)(760 * escala), (int)(area.Height * 0.94));
-        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - ancho) / 2, area.Y + (area.Height - alto) / 2, ancho, alto));
+        var lugar = new RectInt32(area.X + (area.Width - ancho) / 2, area.Y + (area.Height - alto) / 2, ancho, alto);
+        AppWindow.MoveAndResize(LugarGuardado(escala) ?? lugar);
         if (AppWindow.Presenter is OverlappedPresenter op)
         {
             op.PreferredMinimumWidth = (int)(600 * escala);
             op.PreferredMinimumHeight = (int)(460 * escala);
         }
+
+        // Recuerda tamaño y posición (ELE-07): al mover o cambiar el tamaño (400 ms después), al ocultar y al salir.
+        _guardarLugar = DispatcherQueue.CreateTimer();
+        _guardarLugar.Interval = TimeSpan.FromMilliseconds(400);
+        _guardarLugar.IsRepeating = false;
+        _guardarLugar.Tick += (_, _) => GuardarLugar();
+        AppWindow.Changed += (_, e) =>
+        {
+            if (e.DidPositionChange || e.DidSizeChange) _guardarLugar.Start();
+        };
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _guardarLugar;
+
+    /// El tamaño y la posición de la última vez, si todavía caen en alguna pantalla conectada (si se desconectó
+    /// un monitor, la ventana no abre fuera de la vista). Nunca más grande que esa pantalla ni más chica que el mínimo.
+    private RectInt32? LugarGuardado(double escala)
+    {
+        var partes = (Ajustes.Leer("ventana") ?? "").Split(',');
+        if (partes.Length != 4 || !partes.All(x => int.TryParse(x, out _))) return null;
+        var v = partes.Select(int.Parse).ToArray();
+        RectInt32 r = new(v[0], v[1], v[2], v[3]);
+        // Por índice: recorrer la lista de FindAll con foreach falla en algunas versiones del SDK.
+        var pantallas = DisplayArea.FindAll();
+        for (var i = 0; i < pantallas.Count; i++)
+        {
+            var a = pantallas[i].WorkArea;
+            // Basta con que se vea un pedazo de la barra de título (100 × 40) en esa pantalla.
+            var x1 = Math.Max(r.X, a.X); var x2 = Math.Min(r.X + r.Width, a.X + a.Width);
+            var y1 = Math.Max(r.Y, a.Y); var y2 = Math.Min(r.Y + 40, a.Y + a.Height);
+            if (x2 - x1 < 100 || y2 - y1 < 20) continue;
+            var ancho = Math.Clamp(r.Width, (int)(600 * escala), a.Width);
+            var alto = Math.Clamp(r.Height, (int)(460 * escala), a.Height);
+            var x = Math.Clamp(r.X, a.X, a.X + a.Width - ancho);
+            var y = Math.Clamp(r.Y, a.Y, a.Y + a.Height - alto);
+            return new RectInt32(x, y, ancho, alto);
+        }
+        return null;
+    }
+
+    /// Guarda el tamaño normal: minimizada o maximizada no se guarda (como la 1.5).
+    private void GuardarLugar()
+    {
+        if (!AppWindow.IsVisible) return;
+        if (AppWindow.Presenter is OverlappedPresenter op && op.State != OverlappedPresenterState.Restored) return;
+        var p = AppWindow.Position;
+        var t = AppWindow.Size;
+        if (t.Width <= 0 || t.Height <= 0) return;
+        var valor = $"{p.X},{p.Y},{t.Width},{t.Height}";
+        if (Ajustes.Leer("ventana") != valor) Ajustes.Guardar("ventana", valor);
     }
 
     private void Armar()
@@ -252,6 +303,7 @@ public sealed partial class MainWindow : Window
     /// Oculta la ventana; la app sigue en la bandeja. La primera vez lo avisa.
     private void Ocultar()
     {
+        GuardarLugar();
         AppWindow.Hide();
         Prueba.Anotar("ventana oculta en la bandeja");
         if (Ajustes.Leer("avisoBandeja") != "1" && Listo)
@@ -278,6 +330,7 @@ public sealed partial class MainWindow : Window
         if (_saliendo) return;
         _saliendo = true;
         Prueba.Anotar("salir");
+        GuardarLugar();
         _menu.Destruir();
         _bandeja?.Dispose();
         _bandeja = null;
