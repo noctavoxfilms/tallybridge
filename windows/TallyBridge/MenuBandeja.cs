@@ -44,6 +44,9 @@ internal sealed class MenuBandeja
 
     public bool Visible => _w is not null && _w.AppWindow.IsVisible;
 
+    /// Avisa cuando el menú se abre (true) o se cierra (false).
+    public event Action<bool>? CambioVisible;
+
     private void Crear()
     {
         _raiz = new StackPanel { Padding = new Thickness(12) };
@@ -138,6 +141,7 @@ internal sealed class MenuBandeja
         if (_raiz!.Children.OfType<StackPanel>().LastOrDefault()?.Children.OfType<Button>().FirstOrDefault() is { } b)
             b.Focus(FocusState.Programmatic);
         Prueba.Anotar("menú de la bandeja abierto");
+        CambioVisible?.Invoke(true);
     }
 
     public void Cerrar()
@@ -145,6 +149,7 @@ internal sealed class MenuBandeja
         if (!Visible) return;
         _w!.AppWindow.Hide();
         _cerrado = DateTime.Now;
+        CambioVisible?.Invoke(false);
     }
 
     /// Para salir de la app: la ventana del menú se cierra de verdad.

@@ -104,7 +104,25 @@ public static class C {
       }
     }
     if (-not $e) { $out += 'no está en la barra: ' + $n }
-    else { Clic $e; $out += 'clic en la barra: ' + $e.Current.Name.Replace("`n", ' / ') }
+    else {
+      Clic $e; $out += 'clic en la barra: ' + $e.Current.Name.Replace("`n", ' / ')
+      # Foto del menú desde este mismo proceso: otro script le sacaría el foco y el menú se cerraría.
+      Start-Sleep -Milliseconds 1200
+      Add-Type -AssemblyName System.Drawing
+      $cm = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'WinUIDesktopWin32WindowClass')
+      $menu = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cm) |
+        Where-Object { $_.Current.ProcessId -eq $p.Id } | Sort-Object { $_.Current.BoundingRectangle.Width * $_.Current.BoundingRectangle.Height } | Select-Object -First 1
+      if ($menu -and $menu.Current.BoundingRectangle.Width -lt 600) {
+        $r = $menu.Current.BoundingRectangle
+        $bmp = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
+        $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size); $g.Dispose()
+        $bmp.Save("$env:TEMP\tb-menu.png"); $bmp.Dispose()
+        $out += ('menú abierto: {0}x{1}, foto en %TEMP%\tb-menu.png' -f [int]$r.Width, [int]$r.Height)
+        foreach ($b in $menu.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+          if ($b.Current.ControlType.ProgrammaticName -match 'Button') { $out += '  botón: ' + $b.Current.Name }
+        }
+      } else { $out += 'el menú no está abierto' }
+    }
   } elseif ($Accion -eq 'menu') {
     # Abre el menú del ícono de la bandeja (el mensaje que la app escucha para las pruebas).
     Add-Type @"

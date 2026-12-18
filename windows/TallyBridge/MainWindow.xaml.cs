@@ -58,6 +58,7 @@ public sealed partial class MainWindow : Window
         _bandeja = new Bandeja(_hwnd,
             (x, y) => DispatcherQueue.TryEnqueue(() => _menu.Abrir(x, y, _bandeja?.Lugar())),
             () => DispatcherQueue.TryEnqueue(Mostrar));
+        _menu.CambioVisible += abierto => _bandeja?.MostrarAyuda(!abierto);
         _p.Cambio += Actualizar;
         Idioma.Cambio += Rearmar;
         Raiz.SizeChanged += (_, e) => AlCambiarTamano(e.NewSize.Width);

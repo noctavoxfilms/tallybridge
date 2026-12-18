@@ -31,6 +31,7 @@ internal sealed unsafe class Bandeja : IDisposable
     private EstadoBandeja _estado = EstadoBandeja.Libre;
     private string _ayuda = "TallyBridge";
     private bool _puesto;
+    private bool _sinAyuda;
 
     /// abrirMenu recibe dónde se hizo clic (en píxeles de pantalla).
     public Bandeja(nint ventana, Action<int, int> abrirMenu, Action mostrar)
@@ -73,7 +74,7 @@ internal sealed unsafe class Bandeja : IDisposable
             uCallbackMessage = MensajeIcono,
             hIcon = Icono(_estado),
         };
-        Nativo.Copiar(d.szTip, 128, _ayuda);
+        Nativo.Copiar(d.szTip, 128, _sinAyuda ? "" : _ayuda);
         return d;
     }
 
@@ -92,7 +93,16 @@ internal sealed unsafe class Bandeja : IDisposable
         if (estado == _estado && ayuda == _ayuda) return;
         _estado = estado;
         _ayuda = ayuda;
-        var d = Datos(Nativo.NIF_ICON | Nativo.NIF_TIP | Nativo.NIF_SHOWTIP);
+        var d = Datos(Nativo.NIF_ICON | Nativo.NIF_TIP | (_sinAyuda ? 0u : Nativo.NIF_SHOWTIP));
+        Nativo.Shell_NotifyIcon(Nativo.NIM_MODIFY, &d);
+    }
+
+    /// Con el menú abierto el texto de ayuda se apaga: si no, Windows lo pone encima del menú.
+    public void MostrarAyuda(bool mostrar)
+    {
+        if (_sinAyuda == !mostrar) return;
+        _sinAyuda = !mostrar;
+        var d = Datos(Nativo.NIF_TIP | (mostrar ? Nativo.NIF_SHOWTIP : 0u));
         Nativo.Shell_NotifyIcon(Nativo.NIM_MODIFY, &d);
     }
 
