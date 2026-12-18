@@ -15,6 +15,11 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
+    <!-- Nuestro código va ADENTRO del .exe: el Control inteligente de aplicaciones de Windows 11 bloquea
+         una DLL sin firma junto al .exe (así no arrancaba la primera prueba: TallyBridge.dll, 0x800711C7),
+         pero deja correr el .exe. Las DLL de Microsoft quedan afuera y van firmadas. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>2.0.0</Version>
