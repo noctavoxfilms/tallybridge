@@ -343,10 +343,15 @@ public sealed class Ventanas
             _p.Conectar(m, host.Text, Puerto(), Entradas());
         };
 
+        var probaba = _p.Probando;
         void AlCambiar()
         {
             Refrescar();
             if (_p.Conectada) d.Hide();
+            // Al apretar PROBAR el foco pasa a ese botón y Windows le quita el blanco a CONECTAR (el botón
+            // por omisión solo se marca si nadie más tiene el foco). Al terminar la prueba vuelve al campo.
+            if (probaba && !_p.Probando) host.Focus(FocusState.Programmatic);
+            probaba = _p.Probando;
         }
         _p.Cambio += AlCambiar;
         d.Closed += (_, _) => _p.Cambio -= AlCambiar;

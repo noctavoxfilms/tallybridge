@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -56,13 +57,17 @@ func (d *fakeDriver) count() int {
 }
 
 // crash: lo que pasa cuando una goroutine del driver tiene un error de programación.
+//
+// Es un panic común con el texto de un puntero nulo, no un puntero nulo de verdad. Go 1.26.12 y 1.27.5
+// abortan en Windows al recuperar una falla de hardware en máquinas con Xeon con AMX (golang/go#81238;
+// los runners de GitHub a veces lo son): «exception dispatched below goroutine stack bottom». El camino
+// que se prueba (Recover → panicked) es el mismo para los dos.
 func (d *fakeDriver) crash(s *Sink, where string) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		defer s.Recover(where)
-		var p *Scene
-		_ = p.Key // panic: puntero nulo
+		panic(errors.New("runtime error: invalid memory address or nil pointer dereference"))
 	}()
 	<-done
 }

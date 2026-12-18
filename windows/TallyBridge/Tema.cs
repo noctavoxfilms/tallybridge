@@ -221,13 +221,18 @@ public static class TB
     /// Los pasos de la guía traen **negrita** (el mismo texto de la 1.5).
     public static TextBlock ConNegrita(string s, double tamano)
     {
+        // Las guías del catálogo marcan **negrita** y `datos` (puertos, menús); los datos van en letra mono.
         var t = new TextBlock { FontSize = tamano, TextWrapping = TextWrapping.Wrap };
-        var partes = s.Split("**");
-        for (var i = 0; i < partes.Length; i++)
+        var negrita = false;
+        var codigo = false;
+        var trozo = new System.Text.StringBuilder();
+        void Cerrar()
         {
-            if (partes[i].Length == 0) continue;
-            var run = new Run { Text = partes[i] };
-            if (i % 2 == 1)
+            if (trozo.Length == 0) return;
+            var run = new Run { Text = trozo.ToString() };
+            trozo.Clear();
+            if (codigo) run.FontFamily = Mono;
+            if (negrita)
             {
                 var b = new Bold();
                 b.Inlines.Add(run);
@@ -238,6 +243,25 @@ public static class TB
                 t.Inlines.Add(run);
             }
         }
+        for (var i = 0; i < s.Length; i++)
+        {
+            if (s[i] == '*' && i + 1 < s.Length && s[i + 1] == '*')
+            {
+                Cerrar();
+                negrita = !negrita;
+                i++;
+            }
+            else if (s[i] == '`')
+            {
+                Cerrar();
+                codigo = !codigo;
+            }
+            else
+            {
+                trozo.Append(s[i]);
+            }
+        }
+        Cerrar();
         return t;
     }
 
