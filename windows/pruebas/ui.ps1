@@ -3,7 +3,9 @@
 #   clic:<nombre>            aprieta el botón con ese nombre (el que se ve o el de accesibilidad)
 #   elegir:<nombre>=<opción> elige una opción de un menú desplegable
 #   tamano:<ancho>x<alto>    cambia el tamaño de la ventana (en píxeles de pantalla)
-#   menu                     abre el menú del ícono de la bandeja
+#   menu                     abre el menú del ícono de la bandeja (sin foco: se cierra solo; mejor bandeja:)
+#   barra                    lista los botones de la barra de tareas
+#   bandeja:<nombre>         hace clic con el mouse en el ícono de la bandeja que empieza así (abre los ocultos si hace falta)
 # Nunca se usa para escribir claves: esas las escribe Javier.
 $ProgressPreference = 'SilentlyContinue'
 $accion = '__ACCION__'
@@ -57,6 +59,52 @@ try {
     $v = (Todos)[0]
     $v.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize($w, $h)
     $out += ('tamaño: {0} x {1}' -f $w, $h)
+  } elseif ($Accion -eq 'barra') {
+    # Lista los botones de la barra de tareas (para encontrar el ícono de la bandeja).
+    $cond = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'Shell_TrayWnd')
+    $barra = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+    foreach ($e in $barra.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+      $c = $e.Current
+      if ($c.ControlType.ProgrammaticName -match 'Button' -and $c.Name) { $out += ('{0} | {1} | {2}' -f $c.Name, $c.AutomationId, $c.ClassName) }
+    }
+  } elseif ($Accion -match '^bandeja:(.+)$') {
+    # Hace clic en un botón de la barra de tareas cuyo nombre empieza así (el ícono de TallyBridge).
+    $n = $Matches[1]
+    $cond = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'Shell_TrayWnd')
+    $barra = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+    Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class C {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+}
+"@
+    [C]::SetProcessDPIAware() | Out-Null
+    function Clic($el) {
+      $r = $el.Current.BoundingRectangle
+      [C]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+      Start-Sleep -Milliseconds 150
+      [C]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [C]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    }
+    function Boton($desde, $nombre) {
+      $desde.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        Where-Object { $_.Current.Name -like "$nombre*" -and $_.Current.ClassName -like 'SystemTray*' } | Select-Object -First 1
+    }
+    $e = Boton $barra $n
+    if (-not $e) {
+      # Windows 11 guarda los íconos nuevos en «Mostrar íconos ocultos».
+      $ocultos = $barra.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        Where-Object { $_.Current.ClassName -eq 'SystemTray.NormalButton' -and $_.Current.AutomationId -eq 'SystemTrayIcon' } | Select-Object -First 1
+      if ($ocultos) {
+        Clic $ocultos; Start-Sleep -Milliseconds 900
+        $cv = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'TopLevelWindowForOverflowXamlIsland')
+        $ventana = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cv)
+        if ($ventana) { $e = Boton $ventana $n }
+      }
+    }
+    if (-not $e) { $out += 'no está en la barra: ' + $n }
+    else { Clic $e; $out += 'clic en la barra: ' + $e.Current.Name.Replace("`n", ' / ') }
   } elseif ($Accion -eq 'menu') {
     # Abre el menú del ícono de la bandeja (el mensaje que la app escucha para las pruebas).
     Add-Type @"

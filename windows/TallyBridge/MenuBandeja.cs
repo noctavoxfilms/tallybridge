@@ -27,6 +27,8 @@ internal sealed class MenuBandeja
     private DateTime _cerrado = DateTime.MinValue;
     private string _firma = "";
     private bool _destruyendo;
+    private DateTime _abierto = DateTime.MinValue;
+    private bool _reactivado;
 
     public MenuBandeja(Puente p, Action abrir, Action ajustes, Action salir)
     {
@@ -75,7 +77,21 @@ internal sealed class MenuBandeja
         }
         _w.Activated += (_, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated) Cerrar();
+            if (e.WindowActivationState != WindowActivationState.Deactivated) return;
+            // Con el ícono entre los ocultos, Windows cierra su panel justo después del clic y le saca el
+            // foco al menú recién abierto: la primera vez se recupera en lugar de cerrarse.
+            if (!_reactivado && (DateTime.Now - _abierto).TotalMilliseconds < 600)
+            {
+                _reactivado = true;
+                _w.DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (!Visible) return;
+                    _w.Activate();
+                    Nativo.SetForegroundWindow(_hwnd);
+                });
+                return;
+            }
+            Cerrar();
         };
         aw.Closing += (_, e) =>
         {
@@ -111,6 +127,8 @@ internal sealed class MenuBandeja
         var arriba = icono is { } ri ? ri.Bottom <= area.Y + 1 : y < area.Y;
         var py = arriba ? area.Y + margen : area.Y + area.Height - alto - margen;
         _w!.AppWindow.MoveAndResize(new RectInt32(px, py, ancho, alto));
+        _abierto = DateTime.Now;
+        _reactivado = false;
         _w.AppWindow.Show();
         _w.Activate();
         Nativo.SetForegroundWindow(_hwnd);
