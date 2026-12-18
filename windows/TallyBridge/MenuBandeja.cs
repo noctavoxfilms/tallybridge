@@ -77,6 +77,7 @@ internal sealed class MenuBandeja
         }
         _w.Activated += (_, e) =>
         {
+            Prueba.Anotar($"menú: {e.WindowActivationState} a los {(DateTime.Now - _abierto).TotalMilliseconds:0} ms; al frente {Nativo.ClaseAlFrente()}");
             if (e.WindowActivationState != WindowActivationState.Deactivated) return;
             // Con el ícono entre los ocultos, Windows cierra su panel justo después del clic y le saca el
             // foco al menú recién abierto: la primera vez se recupera en lugar de cerrarse.
@@ -131,7 +132,8 @@ internal sealed class MenuBandeja
         _reactivado = false;
         _w.AppWindow.Show();
         _w.Activate();
-        Nativo.SetForegroundWindow(_hwnd);
+        var alFrente = Nativo.SetForegroundWindow(_hwnd);
+        Prueba.Anotar($"menú mostrado (al frente: {alFrente}); al frente {Nativo.ClaseAlFrente()}");
         // El primer elemento con el foco: Enter abre TallyBridge y las flechas recorren el menú.
         if (_raiz!.Children.OfType<StackPanel>().LastOrDefault()?.Children.OfType<Button>().FirstOrDefault() is { } b)
             b.Focus(FocusState.Programmatic);

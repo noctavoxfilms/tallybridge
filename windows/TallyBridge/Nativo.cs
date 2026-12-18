@@ -107,6 +107,21 @@ internal static unsafe partial class Nativo
     public static partial bool GetCursorPos(POINT* punto);
 
     [LibraryImport("user32.dll")]
+    public static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    public static partial int GetClassName(nint ventana, char* nombre, int largo);
+
+    /// La clase de la ventana que está al frente (para el registro de prueba).
+    public static string ClaseAlFrente()
+    {
+        var h = GetForegroundWindow();
+        var b = stackalloc char[128];
+        var n = GetClassName(h, b, 128);
+        return $"{h} {new string(b, 0, Math.Max(0, n))}";
+    }
+
+    [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(nint ventana);
 
     [LibraryImport("user32.dll")]
