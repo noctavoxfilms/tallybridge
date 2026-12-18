@@ -33,6 +33,10 @@ internal sealed unsafe class Bandeja : IDisposable
     private bool _puesto;
     private bool _sinAyuda;
 
+    /// Windows cierra la sesión o se apaga (WM_ENDSESSION). Corre en el mismo mensaje: al volver, Windows puede
+    /// terminar el proceso, así que lo que haga tiene que estar hecho (apagar el tally, ELE-13).
+    public Action? TerminaSesion { get; set; }
+
     /// abrirMenu recibe dónde se hizo clic (en píxeles de pantalla).
     public Bandeja(nint ventana, Action<int, int> abrirMenu, Action mostrar)
     {
@@ -145,6 +149,11 @@ internal sealed unsafe class Bandeja : IDisposable
                 else if (msg == MensajeTaskbar && MensajeTaskbar != 0)
                 {
                     b.Poner();
+                }
+                else if (msg == Nativo.WM_ENDSESSION && wParam != 0)
+                {
+                    b.TerminaSesion?.Invoke();
+                    return 0;
                 }
                 else if (msg == MensajeMostrar && MensajeMostrar != 0)
                 {

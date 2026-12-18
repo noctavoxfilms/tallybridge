@@ -9,6 +9,7 @@ namespace TallyBridge;
 internal static unsafe partial class Nativo
 {
     public const uint WM_APP = 0x8000;
+    public const uint WM_ENDSESSION = 0x0016;
     public const uint WM_CONTEXTMENU = 0x007B;
     public const uint NIN_SELECT = 0x0400;
     public const uint NIN_KEYSELECT = 0x0401;
@@ -108,6 +109,11 @@ internal static unsafe partial class Nativo
 
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
+
+    /// Orden en que Windows cierra los procesos al apagar o cerrar la sesión: más alto, antes (por omisión 0x280).
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetProcessShutdownParameters(uint nivel, uint opciones);
 
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     public static partial int GetClassName(nint ventana, char* nombre, int largo);

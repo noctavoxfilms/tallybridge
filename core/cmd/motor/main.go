@@ -23,7 +23,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 	"time"
 
 	core "github.com/noctavoxfilms/tallybridge/core"
@@ -71,15 +73,33 @@ func main() {
 		}
 	}()
 
+	// Lo que este puente encendió se apaga antes de salir, una sola vez.
+	var once sync.Once
+	apagar := func() {
+		once.Do(func() {
+			done := make(chan struct{})
+			go func() { _, _ = e.Call("shutdown", []byte(`{"reason":"exit"}`)); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(3 * time.Second):
+			}
+		})
+	}
+
+	// Si el sistema cierra el motor (en Windows, cerrar la consola, la sesión o apagar llegan como SIGTERM y Go
+	// espera a que el programa termine), también se apaga el tally. Lo normal es que la app cierre la entrada.
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sig
+		apagar()
+		os.Exit(0)
+	}()
+
 	run(e, os.Stdin, out)
 
-	// La app se cerró: lo que este puente encendió se apaga antes de salir.
-	done := make(chan struct{})
-	go func() { _, _ = e.Call("shutdown", []byte(`{"reason":"exit"}`)); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-	}
+	// La app se cerró.
+	apagar()
 }
 
 func run(e *core.Engine, in io.Reader, out *writer) {

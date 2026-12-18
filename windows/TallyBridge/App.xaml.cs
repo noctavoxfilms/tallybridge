@@ -27,6 +27,9 @@ public partial class App : Application
             Exit();
             return;
         }
+        // Al apagar o cerrar la sesión, Windows avisa a esta app antes de cerrar el motor (que queda en 0x280):
+        // así la app alcanza a pedirle que apague el tally.
+        Nativo.SetProcessShutdownParameters(0x300, 0);
         _window = new MainWindow();
         _window.Activate();
     }

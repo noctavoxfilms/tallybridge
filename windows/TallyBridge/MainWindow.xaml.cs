@@ -59,6 +59,15 @@ public sealed partial class MainWindow : Window
             (x, y) => DispatcherQueue.TryEnqueue(() => _menu.Abrir(x, y, _bandeja?.Lugar())),
             () => DispatcherQueue.TryEnqueue(Mostrar));
         _menu.CambioVisible += abierto => _bandeja?.MostrarAyuda(!abierto);
+        _bandeja.TerminaSesion = () =>
+        {
+            // Windows se apaga o cierra la sesión con la app abierta: se apaga el tally antes de que la termine.
+            Prueba.Anotar("Windows cierra la sesión");
+            _saliendo = true;
+            GuardarLugar();
+            _motor?.Dispose();
+            _motor = null;
+        };
         _p.Cambio += Actualizar;
         Idioma.Cambio += Rearmar;
         Raiz.SizeChanged += (_, e) => AlCambiarTamano(e.NewSize.Width);
