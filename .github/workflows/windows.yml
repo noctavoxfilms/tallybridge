@@ -1,0 +1,62 @@
+name: TallyBridge 2.0 Windows
+
+# La app de Windows (WinUI 3) no se puede compilar en la Mac: se arma acá. Por ahora solo deja el
+# resultado como artefacto para probarlo; no publica nada.
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-nativa]
+    paths:
+      - 'windows/**'
+      - 'core/**'
+      - '.github/workflows/windows.yml'
+
+jobs:
+  # El motor con sus pruebas, en Windows de verdad (en la Mac solo se cruza la compilación).
+  motor:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: Pruebas del motor
+        working-directory: core
+        run: go test ./...
+
+  app:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Motor (tallybridge-motor.exe)
+        working-directory: core
+        run: go build -trimpath -o ../windows/dist/x64/tallybridge-motor.exe ./cmd/motor
+
+      - name: App WinUI 3
+        run: >
+          msbuild windows/TallyBridge/TallyBridge.csproj -restore -t:Publish -v:minimal
+          -p:Configuration=Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+          -p:PublishDir=${{ github.workspace }}\windows\dist\x64\
+
+      - name: Qué salió
+        shell: pwsh
+        run: |
+          $d = 'windows/dist/x64'
+          Get-ChildItem $d -Filter *.exe | ForEach-Object { '{0}  {1:N0} bytes' -f $_.Name, $_.Length }
+          '{0} archivos, {1:N1} MB' -f (Get-ChildItem $d -Recurse -File).Count, ((Get-ChildItem $d -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TallyBridge-Windows-x64-prueba
+          path: windows/dist/x64
+          retention-days: 7

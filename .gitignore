@@ -14,3 +14,7 @@ CLAUDE.md
 !assets/brand/*.png
 # Playwright MCP temp
 .playwright-mcp/
+
+# App de Windows (WinUI 3)
+windows/**/bin/
+windows/**/obj/
