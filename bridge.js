@@ -1812,13 +1812,13 @@ function obsConnect(cfg) {
             obsCall('GetCurrentPreviewScene').catch(() => ({ currentPreviewSceneName: null }))
           ])
           state.scenes = [...(sceneList.scenes || [])].reverse()
-          state.pgmScene = pgmRes.currentProgramSceneName || null
-          state.pvwScene = pvwRes.currentPreviewSceneName || null
           log(`${state.scenes.length} escenas detectadas`, 'success', 'logScenes', { n: state.scenes.length })
           sse('scenes', { scenes: state.scenes, mapping: state.mapping })
-          sse('status', statusPayload())
-          if (state.pgmScene) sendTally(state.pgmScene, 'program')
-          if (state.pvwScene && state.pvwScene !== state.pgmScene) sendTally(state.pvwScene, 'preview')
+          // Through the same path as every later change, so _onAir knows what
+          // was lit (before 1.5.17 a first cut to a scene with no camera left
+          // the starting camera red). undefined: never equal, never skipped.
+          state.pgmScene = undefined; state.pvwScene = undefined
+          updateTallyState(pgmRes.currentProgramSceneName || null, pvwRes.currentPreviewSceneName || null)
         } catch (e) { log('Error leyendo estado inicial: ' + e.message, 'warn') }
         resolve()
         return
@@ -1875,6 +1875,9 @@ function handleEvent({ eventType, eventData }) {
 // What this bridge last told TallyComm is on each bus, whichever path sent it.
 // clearAllTally() turns exactly these off.
 let _onAir = { pgm: [], pvw: [] }
+// The next change is the first after connecting, a clear-all or a probe: PROGRAM
+// goes out even if it looks unchanged, in case TallyComm kept something old.
+let _tallyFresh = true
 const _camOf = key => {
   const c = key ? (state.mapping[key] || 0) : 0
   return c >= 1 && c <= TALLYCOMM_MAX_CAM ? c : 0   // TallyComm rejects the whole request for anything above 8
@@ -1889,6 +1892,7 @@ function clearAllTally() {
   const cams = [..._onAir.pgm, ..._onAir.pvw].filter((c, i, a) => a.indexOf(c) === i).sort((a, b) => a - b)
   _onAir = { pgm: [], pvw: [] }
   _lastMultiPgm = null; _lastMultiPvw = null
+  _tallyFresh = true
   const changed = state.pgmScene || state.pvwScene || (state.pgmScenes || []).length || (state.pvwScenes || []).length
   Object.assign(state, { pgmScene: null, pvwScene: null, pgmScenes: [], pvwScenes: [] })
   if (changed) sse('status', statusPayload())
@@ -1899,35 +1903,17 @@ function updateTallyState(newPgmKey, newPvwKey) {
   // Skip if nothing changed (#12 dedup)
   if (newPgmKey === state.pgmScene && newPvwKey === state.pvwScene) return
 
-  const prevPgm = state.pgmScene
-  const prevPvw = state.pvwScene
-
-  const nextPgmCam = _camOf(newPgmKey), nextPvwCam = _camOf(newPvwKey)
-  // Clear previous PGM cam if it's no longer PGM or PVW (two scenes can map to
-  // the same camera: then it stays lit and nothing is cleared)
-  if (prevPgm && prevPgm !== newPgmKey) {
-    const prevCam = _camOf(prevPgm)
-    if (prevCam && prevCam !== nextPvwCam && prevCam !== nextPgmCam) sendTallyDirect(prevCam, 'clear')
-  }
-  // Clear previous PVW cam if it's no longer PVW or PGM
-  if (prevPvw && prevPvw !== newPvwKey && prevPvw !== newPgmKey) {
-    const prevCam = _camOf(prevPvw)
-    if (prevCam && prevCam !== nextPgmCam && prevCam !== nextPvwCam) sendTallyDirect(prevCam, 'clear')
-  }
-
+  const pgmCam = _camOf(newPgmKey), pvwCam = _camOf(newPvwKey)
   state.pgmScene = newPgmKey
   state.pvwScene = newPvwKey
   // Keep the plural form in sync so the UI reads one shape from both paths
   state.pgmScenes = newPgmKey ? [newPgmKey] : []
   state.pvwScenes = newPvwKey ? [newPvwKey] : []
 
-  const pgmCam = nextPgmCam
-  const pvwCam = nextPvwCam
-
-  if (pgmCam) sendTallyDirect(pgmCam, 'program')
-  if (pvwCam && pvwCam !== pgmCam) sendTallyDirect(pvwCam, 'preview')
-  _onAir = { pgm: pgmCam ? [pgmCam] : [], pvw: pvwCam && pvwCam !== pgmCam ? [pvwCam] : [] }
-
+  // Since 1.5.17 what left is taken from what was sent (_onAir), not from the
+  // current mapping, and only the bus that changed goes out (_tallyOps). Two
+  // scenes can map to the same camera: then it stays lit, on PROGRAM.
+  _transitionTally(pgmCam ? [pgmCam] : [], pvwCam && pvwCam !== pgmCam ? [pvwCam] : [], true)
   sse('status', statusPayload())
 }
 
@@ -1962,25 +1948,14 @@ function updateTallyStateMulti(pgmKeys, pvwKeys) {
   state.pgmScene = state.pgmScenes[0] || null
   state.pvwScene = state.pvwScenes[0] || null
 
-  sendTallyCameras(pgm, 'program')
   // TallyComm ignores an empty PREVIEW (it only ever *sets* that bus), so a PVW
-  // cut to black, bars or a player used to leave the last camera green. Clear
-  // the ones that left instead.
-  if (pvw.length) sendTallyCameras(pvw, 'preview')
-  else {
-    const gone = _onAir.pvw.filter(c => !pgm.includes(c))
-    if (gone.length) sendTallyCameras(gone, 'clear')
-  }
-  _onAir = { pgm, pvw }
+  // cut to black, bars or a player used to leave the last camera green:
+  // _tallyOps clears the ones that left.
+  _transitionTally(pgm, pvw, false)
   sse('status', statusPayload())
 }
 
 // ── Tally HTTP → TallyComm ──────────────────────────────────────
-function sendTally(sceneName, bus) {
-  const cam = state.mapping[sceneName] || 0
-  if (cam) sendTallyDirect(cam, bus)
-}
-
 // HTTP header values must be ByteString (chars 0-255). fetch() throws a cryptic
 // "Cannot convert argument to a ByteString..." TypeError deep inside itself if
 // the API key field ever ends up holding something else — e.g. pasting a log
@@ -1991,8 +1966,6 @@ function _isByteStringSafe(s) {
   return true
 }
 
-// Shared by both tally shapes so the API-key validation and error reporting
-// live in exactly one place.
 // One request at a time, in the order the switcher produced them. They used to
 // go out in parallel: on a cut, `program cam2` and `preview cam1` raced, and if
 // the preview landed first TallyComm ignored it (cam1 was still on PGM) and
@@ -2001,22 +1974,175 @@ function _isByteStringSafe(s) {
 // The room, server and key are taken when the request is made, not when its
 // turn comes: a clear queued before a reconnect to another event must still go
 // to the event whose cameras it lit.
-let _tallyQueue = Promise.resolve()
+//
+// Since 1.5.17 (test with a real Osee, 18 Dec 2026: 10 cuts in 9 s made 22
+// requests and the tally fell up to 2.5 s behind):
+//   - each change sends only the bus that changed (_tallyOps);
+//   - while a change is still waiting in the queue, the next change towards the
+//     same event replaces it: it is worked out again from what was on air before
+//     it, so in-between states never reach TallyComm. Whatever has started to go
+//     out is left alone;
+//   - a request that does not arrive (no network, timeout, 429, 5xx) leaves its
+//     cameras in doubt, and the current state is sent again (_tallyResync):
+//     before, every cut re-sent both buses and hid most failures.
+const _tq = []   // requests waiting their turn
+let _tqBusy = false
+const _tallyDest = () => ({ room: state.config.tallyRoom, url: state.config.tallyUrl, key: state.config.tallyApiKey })
+const _sameDest = (a, b) => a.room === b.room && a.url === b.url && a.key === b.key
+const _camsLabel = (cams, bus) => (cams.length ? 'cam' + cams.join('+') : 'ninguna') + ' ' + bus.toUpperCase()
+
+function _pushTally(body, label, dest, batch, cams, retry = false) {
+  let resolve
+  const done = new Promise(r => { resolve = r })
+  const item = { body, label, dest, batch, cams: cams.slice(), retry, resolve, extra: [], done }
+  _tq.push(item)
+  _pumpTally()
+  return item
+}
+
+function _pumpTally() {
+  if (_tqBusy || !_tq.length) return
+  const item = _tq.shift()
+  if (item.batch) item.batch.started = true
+  _tqBusy = true
+  _postTallyNow(item.body, item.label + (item.retry ? ' (reintento)' : ''), item.dest)
+    .catch(() => 'fail')
+    .then(res => {
+      if (res === 'retry') _tallyFailed(item)
+      else if (res === 'ok' && !_tallyDoubt.size && !_tallyResyncTimer) _tallyResyncDelay = 0
+    })
+    .finally(() => {
+      _tqBusy = false
+      item.resolve()
+      for (const f of item.extra) f()
+      _pumpTally()
+    })
+}
+
+// The change at the end of the queue that has not started to go out, if it is
+// for this event. Taken out of the queue so a newer change can replace it.
+function _takeTallyTail(dest) {
+  const n = _tq.length
+  if (!n) return null
+  const b = _tq[n - 1].batch
+  if (!b || b.started || !_sameDest(b.dest, dest)) return null
+  let i = n
+  while (i > 0 && _tq[i - 1].batch === b) i--
+  return { batch: b, items: _tq.splice(i) }
+}
+
+function _sameCams(a, b) {
+  if (a.length !== b.length) return false
+  const x = [...a].sort((p, q) => p - q), y = [...b].sort((p, q) => p - q)
+  return x.every((v, i) => v === y[i])
+}
+
+// The requests that take TallyComm from `from` to `to`, with its rules
+// (index.js, POST /api/tally): program replaces the bus and takes those cameras
+// out of preview; preview replaces the bus, unless all its cameras are on
+// program (then it is ignored); clear takes cameras out of both buses.
+//   - Only the bus that changed is sent.
+//   - A preview left empty is cleared, after program: TallyComm ignores an empty
+//     preview, and red goes out first.
+//   - A program left empty is sent as `program []`; with `single` (the {camera}
+//     shape, which cannot say "nothing"), as a clear of its cameras, before the
+//     preview: a camera moving from program to preview cannot be put on preview
+//     while still on program (before 1.5.17 it stayed red when program went to a
+//     scene with no camera).
+//   - force: program goes out even if unchanged (empty too, in the plural
+//     shape) and preview if it has cameras.
+// It holds for any `from` and `to`, not just two states in a row, which is what
+// lets a change that has not gone out be replaced.
+function _tallyOps(from, to, single, force) {
+  const before = [], after = []
+  if (!to.pgm.length && single) before.push(...from.pgm)
+  if (!to.pvw.length) for (const c of from.pvw) if (!to.pgm.includes(c)) after.push(c)
+  const mid = []
+  if ((to.pgm.length && (force || !_sameCams(from.pgm, to.pgm))) ||
+      (!to.pgm.length && !single && (force || from.pgm.length))) mid.push({ cams: to.pgm.slice(), bus: 'program' })
+  if (to.pvw.length && (force || !_sameCams(from.pvw, to.pvw))) mid.push({ cams: to.pvw.slice(), bus: 'preview' })
+  if (!mid.length) { before.push(...after); after.length = 0 }   // nothing in between: one clear
+  const num = (a, b) => a - b
+  const ops = []
+  if (before.length) ops.push({ cams: before.sort(num), bus: 'clear' })
+  ops.push(...mid)
+  if (after.length) ops.push({ cams: after.sort(num), bus: 'clear' })
+  return ops
+}
+
+// Takes the tally from what is on air to pgm/pvw (no camera in both). If the
+// previous change towards the same event is still waiting, it replaces it.
+// single: the {camera} shape, for switchers with one scene per bus; TallyComm
+// treats it exactly like {cameras} with one camera.
+function _transitionTally(pgm, pvw, single) {
+  const to = { pgm: pgm.slice(), pvw: pvw.slice() }
+  let from = _onAir, force = _tallyFresh
+  _onAir = to
+  _tallyFresh = false
+  if (probing) return
+  const dest = _tallyDest()
+  const waiting = []
+  const tail = _takeTallyTail(dest)
+  if (tail) {
+    from = tail.batch.from; force = tail.batch.force
+    for (const it of tail.items) waiting.push(it.resolve, ...it.extra)
+  }
+  const batch = { dest, from, force, started: false }
+  let last = null
+  const one = (cam, bus) => _pushTally({ camera: cam, bus }, `cam${cam} ${bus.toUpperCase()}`, dest, batch, [cam])
+  for (const op of _tallyOps(from, to, single, force)) {
+    if (single && op.cams.length === 1) last = one(op.cams[0], op.bus)
+    else if (single && op.bus === 'clear') for (const c of op.cams) last = one(c, 'clear')
+    else last = _pushTally({ cameras: op.cams, bus: op.bus }, _camsLabel(op.cams, op.bus), dest, batch, op.cams)
+  }
+  if (last) last.extra.push(...waiting)
+  else waiting.forEach(f => f())
+}
+
+// After a failure: the cameras of the request (and, for a change, the ones on
+// air before it) are in doubt. Once the queue is idle the current state is sent
+// again and the doubtful cameras no longer on air are cleared, with growing
+// waits (1 s, 2 s… 15 s) until TallyComm takes it. Only for the event in use: a
+// clear for a previous event is not retried (as before).
+let _tallyDoubt = new Set(), _tallyResyncTimer = null, _tallyResyncDelay = 0
+function _tallyFailed(item) {
+  if (!_sameDest(item.dest, _tallyDest())) return
+  for (const c of item.cams) _tallyDoubt.add(c)
+  if (item.batch) for (const c of [...item.batch.from.pgm, ...item.batch.from.pvw]) _tallyDoubt.add(c)
+  if (_tallyResyncTimer) return
+  _tallyResyncDelay = Math.min(_tallyResyncDelay ? _tallyResyncDelay * 2 : 1000, 15000)
+  _tallyResyncTimer = setTimeout(_tallyResync, _tallyResyncDelay)
+}
+
+function _tallyResync() {
+  _tallyResyncTimer = null
+  if (probing || _shuttingDown) return
+  if (_tq.length || _tqBusy) { _tallyResyncTimer = setTimeout(_tallyResync, 1000); return }
+  const on = [..._onAir.pgm, ..._onAir.pvw]
+  const gone = [..._tallyDoubt].filter(c => !on.includes(c)).sort((a, b) => a - b)
+  _tallyDoubt = new Set()
+  const dest = _tallyDest()
+  const send = (cams, bus) => _pushTally({ cameras: cams.slice(), bus }, _camsLabel(cams, bus), dest, null, cams, true)
+  if (gone.length) send(gone, 'clear')
+  if (_onAir.pgm.length) send(_onAir.pgm, 'program')
+  if (_onAir.pvw.length) send(_onAir.pvw, 'preview')
+}
+
+// A request outside a change: the clear-all. Shared by both tally shapes so the
+// API-key validation and error reporting live in exactly one place.
 function _postTally(partialBody, label) {
   // A probe opens a real connection to learn what the switcher is, and that
   // connection immediately reports its buses. Nothing may reach TallyComm from
   // it — lighting an operator's phone during a "test connection" would be the
   // same footgun the old test-tally panel was.
   if (probing) return Promise.resolve()
-  const dest = { room: state.config.tallyRoom, url: state.config.tallyUrl, key: state.config.tallyApiKey }
-  const run = () => _postTallyNow(partialBody, label, dest)
-  _tallyQueue = _tallyQueue.then(run, run)
-  return _tallyQueue
+  const cams = partialBody.cameras || [partialBody.camera]
+  return _pushTally(partialBody, label, _tallyDest(), null, cams).done
 }
 
 async function _postTallyNow(partialBody, label, dest) {
   const room = dest.room?.trim()
-  if (!room) { log('Sin sala configurada — tally ignorado', 'warn', 'logNoRoom'); return }
+  if (!room) { log('Sin sala configurada — tally ignorado', 'warn', 'logNoRoom'); return 'fail' }
   const body = { ...partialBody, room }
   const url  = `${String(dest.url || '').replace(/\/$/, '')}/api/tally`
   const headers = { 'Content-Type': 'application/json' }
@@ -2025,7 +2151,7 @@ async function _postTallyNow(partialBody, label, dest) {
     if (!_isByteStringSafe(dest.key)) {
       log('API Key inválida (contiene caracteres no válidos) — copia la clave desde SWITCHER API KEY en el dashboard del evento, no otro texto', 'error', 'logBadApiKey')
       sse('tally', { ...body, ok: false, error: 'invalid_api_key_chars' })
-      return
+      return 'fail'
     }
     headers['x-tallycomm-key'] = dest.key
   }
@@ -2040,25 +2166,19 @@ async function _postTallyNow(partialBody, label, dest) {
     const statusTxt = res.status === 401 ? '401 UNAUTHORIZED — revisa API Key' : `HTTP ${res.status}`
     log(`TALLY ${label} → ${ok ? '✓ OK' : `Error ${statusTxt}`}`, ok ? 'success' : 'error')
     sse('tally', { ...body, ok, status: res.status })
+    // 429 and 5xx pass; 400/401/403/404 are not fixed by sending again.
+    return ok ? 'ok' : (res.status === 429 || res.status >= 500 ? 'retry' : 'fail')
   } catch (e) {
     log(`TALLY ${label} → ${e.message}`, 'error')
     sse('tally', { ...body, ok: false, error: e.message })
+    return 'retry'
   }
 }
 
-// One camera, replaces the bus. What every switcher except the multi-source
-// path sends, and what Companion's actions map to.
-function sendTallyDirect(camera, bus) {
-  const cam = parseInt(camera)
-  return _postTally({ camera: cam, bus }, `cam${cam} ${bus.toUpperCase()}`)
-}
-
-// A whole bus at once. An empty list is meaningful — it means nothing is on
-// that bus — so it is still sent, which is how the last camera gets cleared.
+// A whole bus at once, outside a change (the clear-all).
 function sendTallyCameras(cameras, bus) {
   if (bus === 'clear' && !cameras.length) return   // nothing to clear
-  const label = (cameras.length ? 'cam' + cameras.join('+') : 'ninguna') + ' ' + bus.toUpperCase()
-  return _postTally({ cameras, bus }, label)
+  return _postTally({ cameras, bus }, _camsLabel(cameras, bus))
 }
 
 // ── API REST ─────────────────────────────────────────────────────
@@ -2347,6 +2467,7 @@ app.post('/api/probe', async (req, res) => {
     // later clear would switch off cameras this bridge never lit.
     _onAir = { pgm: [], pvw: [] }
     _lastMultiPgm = null; _lastMultiPvw = null
+    _tallyFresh = true
     probing = false
     manualDisconnect = false
     sse('status', statusPayload())
@@ -2454,3 +2575,8 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 // isConnected lets the Electron shell hold back the update notice while a
 // switcher is driving tally — no popups over a live show.
 module.exports = { shutdownTally, isConnected: () => !!state.connected }
+// For test/tally.test.js only.
+module.exports._pruebas = {
+  state, updateTallyState, updateTallyStateMulti, clearAllTally, _tallyOps,
+  onAir: () => _onAir, idle: () => !_tq.length && !_tqBusy && !_tallyResyncTimer
+}
