@@ -242,11 +242,13 @@ func TestAVMatrixLostAndReconnect(t *testing.T) {
 	}
 	tc.waitPosts(t, "program 1", "preview 2")
 	tc.reset()
-	drainEvents(e)
+	// En un runner cargado (Windows en el CI) el corte por silencio puede llegar antes de SetSilent: la línea
+	// se busca en todo lo que salió desde acá.
+	antes := drainEvents(e)
 	sw.SetSilent(true)
 	tc.waitPosts(t, "clear [1 2]")
 	waitFor(t, "desconectado", func() bool { return !e.IsConnected() })
-	l := rgbAvmFindLog(t, rgbAvmLogs(drainEvents(e)), "AVMatrix: sin RX por 12s — desconectando")
+	l := rgbAvmFindLog(t, rgbAvmLogs(append(antes, drainEvents(e)...)), "AVMatrix: sin RX por 12s — desconectando")
 	if l.Type != "warn" || l.Key != "logNoAnswer" || rgbAvmParams(l) != `{"name":"AVMatrix","secs":12}` {
 		t.Fatalf("línea de silencio: %+v", l)
 	}
