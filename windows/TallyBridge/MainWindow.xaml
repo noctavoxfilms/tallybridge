@@ -6,16 +6,7 @@
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
-    <Grid Padding="24" RowSpacing="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <TextBlock Text="TALLYBRIDGE 2.0 · PRUEBA EN WINDOWS" FontSize="22" FontWeight="Bold" />
-        <TextBlock x:Name="Estado" Grid.Row="1" TextWrapping="Wrap" Text="Abriendo el motor…" />
-        <Button x:Name="Buscar" Grid.Row="2" Content="Buscar switchers" Click="Buscar_Click" IsEnabled="False" />
-        <ListView x:Name="Registro" Grid.Row="3" SelectionMode="None" />
-    </Grid>
+    <!-- La ventana se arma en código (MainWindow.xaml.cs): barra de título, la ruta del tally y la barra de
+         actividad, como la ventana de la Mac (MainView.swift). -->
+    <Grid x:Name="Raiz" RequestedTheme="Dark" />
 </Window>

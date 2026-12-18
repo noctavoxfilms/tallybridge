@@ -1,87 +1,275 @@
-using System.Text.Json.Nodes;
+using System.Runtime.InteropServices;
+using Microsoft.UI;
+using Microsoft.UI.Text;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Windows.Graphics;
+using Windows.System;
 
 namespace TallyBridge;
 
-// Prueba mínima de la 2.0 en Windows: que Windows deje abrir la ventana y el motor (Control inteligente
-// de aplicaciones), que hablen entre sí y que la búsqueda encuentre switchers. No conecta nada.
+// La ventana: barra de título (con el fondo Mica de Windows), la ruta del tally y la barra de actividad
+// abajo. Diseño aprobado el 17 dic 2026 («TallyBridge 2.0: diseño de la pantalla principal»), igual que
+// la ventana de la Mac (MainView.swift). La ruta del IFB se suma a la derecha más adelante.
 public sealed partial class MainWindow : Window
 {
+    private readonly Puente _p;
+    private readonly Ventanas _ventanas;
+    private readonly VistaTally _tally;
+    private readonly string _version;
     private Motor? _motor;
-    private bool _empezo;
+    private bool _listo;
+    private bool _compacta;
+
+    private readonly Grid _arrastre = new() { Background = TB.P(Colors.Transparent) };
+    private readonly ColumnDefinition _margenBotones = new() { Width = new GridLength(140) };
+    private readonly Button _botonEvento = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _botonAjustes = new() { VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(9, 7, 9, 7) };
+    private readonly StackPanel _lineas = new() { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _botonRegistro = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Padding = new Thickness(10, 3, 10, 4) };
+    private string _firmaEvento = "\u0000";
+    private string _firmaActividad = "\u0000";
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
 
     public MainWindow()
     {
         InitializeComponent();
-        AppWindow.Resize(new SizeInt32(900, 640));
-        Activated += (_, _) =>
-        {
-            if (_empezo) return;
-            _empezo = true;
-            _ = Empezar();
-        };
+        var v = typeof(App).Assembly.GetName().Version;
+        _version = v is null ? "2.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
+        _p = new Puente(DispatcherQueue);
+        _ventanas = new Ventanas(_p, Raiz);
+        _tally = new VistaTally(_p, _ventanas);
+        Armar();
+        PrepararVentana();
+        _p.Cambio += Actualizar;
+        Idioma.Cambio += Rearmar;
+        Raiz.SizeChanged += (_, e) => AlCambiarTamano(e.NewSize.Width);
         Closed += (_, _) =>
         {
             Prueba.Anotar("ventana cerrada");
+            // Al cerrar se apagan las cámaras que encendió TallyBridge: el motor lo hace al salir.
             _motor?.Dispose();
         };
+        _ = Empezar();
+    }
+
+    private void PrepararVentana()
+    {
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(_arrastre);
+        AppWindow.Title = "TallyBridge";
+        var tb = AppWindow.TitleBar;
+        tb.PreferredHeightOption = TitleBarHeightOption.Tall;
+        tb.ButtonBackgroundColor = Colors.Transparent;
+        tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+        tb.ButtonForegroundColor = Colors.White;
+        tb.ButtonInactiveForegroundColor = TB.Txt3;
+        tb.ButtonHoverBackgroundColor = TB.S2;
+        tb.ButtonHoverForegroundColor = Colors.White;
+        tb.ButtonPressedBackgroundColor = TB.B1;
+        tb.ButtonPressedForegroundColor = Colors.White;
+
+        // 1200 × 760 como en la Mac, sin pasarse de la pantalla; también sirve chica (600 × 460).
+        var escala = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        if (escala <= 0) escala = 1;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var ancho = Math.Min((int)(1200 * escala), (int)(area.Width * 0.94));
+        var alto = Math.Min((int)(760 * escala), (int)(area.Height * 0.94));
+        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - ancho) / 2, area.Y + (area.Height - alto) / 2, ancho, alto));
+        if (AppWindow.Presenter is OverlappedPresenter op)
+        {
+            op.PreferredMinimumWidth = (int)(600 * escala);
+            op.PreferredMinimumHeight = (int)(460 * escala);
+        }
+    }
+
+    private void Armar()
+    {
+        Raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
+        Raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // Barra de título: la marca (se arrastra la ventana desde ahí), el evento y los ajustes.
+        var barra = new Grid();
+        barra.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        barra.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        barra.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        barra.ColumnDefinitions.Add(_margenBotones);
+        _arrastre.Children.Add(MarcaTallyBridge());
+        barra.Children.Add(_arrastre);
+        _botonEvento.Click += (_, _) => _ventanas.Evento();
+        _botonEvento.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = VirtualKey.E, Modifiers = VirtualKeyModifiers.Control });
+        Grid.SetColumn(_botonEvento, 1);
+        barra.Children.Add(_botonEvento);
+        _botonAjustes.Content = new FontIcon { Glyph = "\uE713", FontSize = 16 };
+        _botonAjustes.Click += (_, _) => _ventanas.Ajustes();
+        Grid.SetColumn(_botonAjustes, 2);
+        barra.Children.Add(_botonAjustes);
+        Raiz.Children.Add(barra);
+
+        // La ruta del tally: franjas fijas arriba y el contenido con desplazamiento.
+        var ruta = new Grid { Background = TB.P(TB.Bg) };
+        ruta.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        ruta.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        ruta.Children.Add(_tally.Franjas);
+        var desplazar = new ScrollViewer { Content = _tally.Contenido, HorizontalScrollMode = ScrollMode.Disabled };
+        Grid.SetRow(desplazar, 1);
+        ruta.Children.Add(desplazar);
+        Grid.SetRow(ruta, 1);
+        Raiz.Children.Add(ruta);
+
+        // Actividad: las últimas líneas del registro y el botón del registro completo.
+        var actividad = new Grid
+        {
+            Height = 38,
+            Background = TB.P(TB.Barra),
+            BorderBrush = TB.P(TB.S2),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(20, 0, 14, 0),
+        };
+        actividad.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        actividad.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        actividad.Children.Add(_lineas);
+        _botonRegistro.Click += (_, _) => _ventanas.Registro();
+        _botonRegistro.KeyboardAccelerators.Add(new KeyboardAccelerator
+        {
+            Key = VirtualKey.L,
+            Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift,
+        });
+        Grid.SetColumn(_botonRegistro, 1);
+        actividad.Children.Add(_botonRegistro);
+        Grid.SetRow(actividad, 2);
+        Raiz.Children.Add(actividad);
+    }
+
+    /// TALLY en blanco y BRIDGE en rojo, como la marca de la 1.5, y la versión.
+    private FrameworkElement MarcaTallyBridge()
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var marca = new TextBlock
+        {
+            FontSize = 21,
+            FontFamily = TB.Titulo(),
+            FontWeight = FontWeights.Black,
+            CharacterSpacing = TB.Espaciado(21 * 0.08, 21),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        marca.Inlines.Add(new Run { Text = "TALLY", Foreground = TB.P(Colors.White) });
+        marca.Inlines.Add(new Run { Text = "BRIDGE", Foreground = TB.P(TB.Red) });
+        AutomationProperties.SetName(marca, "TallyBridge");
+        panel.Children.Add(marca);
+        var version = TB.Texto(_version, 12, TB.Txt2);
+        version.VerticalAlignment = VerticalAlignment.Center;
+        panel.Children.Add(version);
+        return panel;
     }
 
     private async Task Empezar()
     {
-        Prueba.Anotar($"ventana abierta (.NET {Environment.Version}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription})");
+        Prueba.Anotar($"ventana abierta (.NET {Environment.Version}, {RuntimeInformation.OSDescription})");
         try
         {
-            _motor = new Motor("2.0.0-prueba-windows");
-            _motor.Evento += ev => DispatcherQueue.TryEnqueue(() => MostrarEvento(ev));
+            _motor = new Motor(_version);
             Prueba.Anotar($"motor abierto (proceso {_motor.Pid})");
-            var st = await _motor.Llamar("status");
-            var cfg = st?["config"];
-            var resumen = $"Motor de la 2.0 funcionando. Switcher guardado: {cfg?["switcher"]}, sala: {cfg?["tallyRoom"]}, " +
-                          $"conectado: {st?["connected"]}.";
-            Estado.Text = resumen;
-            Prueba.Anotar(resumen);
-            Buscar.IsEnabled = true;
-            await BuscarSwitchers();
+            await _p.Empezar(_motor, _version);
+            _listo = true;
+            Rearmar();
+            Prueba.Anotar("pantalla lista: " + (_p.Operando ? "en operación, " + _p.MarcaActual.Id : "sin switcher") +
+                          $", idioma {Idioma.Codigo}, compacta {_compacta}");
         }
         catch (Exception ex)
         {
-            Estado.Text = "Falló: " + ex.Message;
             Prueba.Anotar("falló: " + ex);
+            _tally.Contenido.Children.Clear();
+            _tally.Contenido.Children.Add(TB.Texto("TallyBridge: " + ex.Message, 15, TB.Orange));
         }
     }
 
-    private async void Buscar_Click(object sender, RoutedEventArgs e) => await BuscarSwitchers();
+    private bool Listo => _listo || Idioma.Cargado;
 
-    private async Task BuscarSwitchers()
+    private void Actualizar()
     {
-        if (_motor is null) return;
-        Buscar.IsEnabled = false;
-        try
-        {
-            var r = await _motor.Llamar("discover");
-            var encontrados = r?["found"]?.AsArray() ?? new JsonArray();
-            var texto = $"Búsqueda: {encontrados.Count} en {r?["ms"]} ms";
-            foreach (var f in encontrados) texto += $" · {f?["switcher"]} {f?["label"]} {f?["host"]}";
-            Registro.Items.Insert(0, texto);
-            Prueba.Anotar(texto);
-        }
-        catch (Exception ex)
-        {
-            Prueba.Anotar("búsqueda falló: " + ex.Message);
-        }
-        finally
-        {
-            Buscar.IsEnabled = true;
-        }
+        if (!Listo) return;
+        _tally.Actualizar();
+        ActualizarEvento();
+        ActualizarActividad();
     }
 
-    private void MostrarEvento(JsonNode ev)
+    private void Rearmar()
     {
-        if (ev["type"]?.GetValue<string>() != "log") return;
-        var msg = ev["data"]?["msg"]?.GetValue<string>() ?? "";
-        Registro.Items.Insert(0, msg);
-        Prueba.Anotar("registro: " + msg);
+        if (!Listo) return;
+        _firmaEvento = "\u0000";
+        _firmaActividad = "\u0000";
+        _tally.Compacta = _compacta;
+        _tally.Rearmar();
+        ToolTipService.SetToolTip(_botonAjustes, L.T("ui.settings"));
+        AutomationProperties.SetName(_botonAjustes, L.T("ui.settings"));
+        ActualizarEvento();
+        ActualizarActividad();
+    }
+
+    private void AlCambiarTamano(double ancho)
+    {
+        var escala = Raiz.XamlRoot?.RasterizationScale ?? 1;
+        _margenBotones.Width = new GridLength(Math.Max(0, AppWindow.TitleBar.RightInset / escala));
+        var compacta = ancho < TB.AnchoAmplio;
+        if (compacta == _compacta) return;
+        _compacta = compacta;
+        Rearmar();
+    }
+
+    /// El evento de TallyComm, arriba: la sala, o «Sin evento». Abre el diálogo del evento.
+    private void ActualizarEvento()
+    {
+        var firma = _p.Sala + "|" + Idioma.Codigo;
+        if (firma == _firmaEvento) return;
+        _firmaEvento = firma;
+        if (_p.Sala.Length == 0)
+        {
+            _botonEvento.Content = L.T("ui.noEvent");
+        }
+        else
+        {
+            var c = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var etiqueta = TB.Texto(L.T("ui.room"), 14, TB.Txt2);
+            etiqueta.VerticalAlignment = VerticalAlignment.Center;
+            c.Children.Add(etiqueta);
+            var sala = TB.TextoMono(_p.Sala, 15);
+            sala.VerticalAlignment = VerticalAlignment.Center;
+            c.Children.Add(sala);
+            _botonEvento.Content = c;
+        }
+        ToolTipService.SetToolTip(_botonEvento, L.T("ui.eventHelp"));
+        AutomationProperties.SetName(_botonEvento, _p.Sala.Length == 0 ? L.T("ui.noEvent") : L.T("ui.room") + " " + _p.Sala);
+    }
+
+    private void ActualizarActividad()
+    {
+        var cuantas = _compacta ? 1 : 2;
+        var ultimas = _p.Registro.Skip(Math.Max(0, _p.Registro.Count - cuantas)).Reverse().ToList();
+        var firma = _p.Registro.Count + "|" + Idioma.Codigo + "|" + cuantas + "|" +
+                    string.Join("|", ultimas.Select(l => l.Fecha.Ticks + l.Mensaje));
+        if (firma == _firmaActividad) return;
+        _firmaActividad = firma;
+        _lineas.Children.Clear();
+        foreach (var l in ultimas)
+        {
+            var hora = TB.Texto(TB.Hora(l.Fecha), 14, TB.Txt2);
+            hora.TextWrapping = TextWrapping.NoWrap;
+            _lineas.Children.Add(hora);
+            var texto = TB.Texto(L.Registro(l), 14, l.Tipo switch { "error" => TB.Red, "warn" => TB.Yellow, _ => Colors.White });
+            texto.TextWrapping = TextWrapping.NoWrap;
+            texto.TextTrimming = TextTrimming.CharacterEllipsis;
+            texto.MaxWidth = _compacta ? 360 : 420;
+            texto.Margin = new Thickness(0, 0, 18, 0);
+            _lineas.Children.Add(texto);
+        }
+        _botonRegistro.Content = L.T("ui.logButton", ("n", _p.Registro.Count));
     }
 }

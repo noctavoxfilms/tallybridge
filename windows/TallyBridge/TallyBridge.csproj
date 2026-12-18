@@ -27,6 +27,12 @@
     <Product>TallyBridge</Product>
     <Company>Noctavox</Company>
   </PropertyGroup>
+  <!-- Los logos de las marcas (los mismos de la 1.5 y de la Mac) y las letras de TallyComm (licencia OFL). -->
+  <ItemGroup>
+    <Content Include="..\..\assets\brand\*.png" Link="Assets\brand\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\mac\fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\mac\fonts\OFL*.txt" Link="Assets\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.*" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.*" />
