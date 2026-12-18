@@ -2,6 +2,7 @@ package core
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -215,7 +216,9 @@ func TestOseeSavesConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm() != 0o600 {
+	// En Windows no hay permisos de dueño en el archivo (Go solo maneja «solo lectura»): lo protege la
+	// carpeta del usuario (%APPDATA%), que los demás usuarios no pueden leer.
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("permisos %v", fi.Mode().Perm())
 	}
 	b, _ := os.ReadFile(e.path)

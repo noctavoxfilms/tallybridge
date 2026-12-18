@@ -2,9 +2,12 @@ package core
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -279,6 +282,19 @@ func TestAVMatrixProbe(t *testing.T) {
 	}
 }
 
+// addrInUse: el error del puerto ocupado. Windows lo dice con otras palabras (WSAEADDRINUSE, 10048).
+func addrInUse(err error) bool {
+	if err == nil {
+		return false
+	}
+	var errno syscall.Errno
+	if errors.As(err, &errno) && (errno == syscall.EADDRINUSE || (runtime.GOOS == "windows" && errno == 10048)) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "address already in use") || strings.Contains(msg, "Only one usage of each socket address")
+}
+
 // El puerto de escucha ocupado: CONECTAR falla con ese error.
 func TestAVMatrixPortBusy(t *testing.T) {
 	tc := newFakeTallyComm(t)
@@ -290,7 +306,7 @@ func TestAVMatrixPortBusy(t *testing.T) {
 	defer busy.Close()
 	e := newTestEngine(t, tc.URL)
 	err = e.Connect(avmatrixCfg(e, 4))
-	if err == nil || !strings.Contains(err.Error(), "address already in use") {
+	if !addrInUse(err) {
 		t.Fatalf("error: %v", err)
 	}
 	if e.IsConnected() {
