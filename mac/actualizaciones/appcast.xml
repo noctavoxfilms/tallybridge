@@ -3,16 +3,15 @@
     <channel>
         <title>TallyBridge</title>
         <item>
-            <title>2.0.0</title>
-            <pubDate>Fri, 18 Dec 2026 11:27:16 -0600</pubDate>
-            <sparkle:version>1</sparkle:version>
-            <sparkle:shortVersionString>2.0.0</sparkle:shortVersionString>
+            <title>2.0.1</title>
+            <pubDate>Fri, 18 Dec 2026 13:44:35 -0600</pubDate>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>2.0.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>TallyBridge 2.0 para Mac: la app nativa que reemplaza a la 1.5 en Mac. Windows sigue con la 1.5.x.</p>
-<ul><li>Una sola descarga para Apple Silicon e Intel, firmada y notarizada por Apple. Pide macOS 14 o posterior; para macOS 11 a 13 sigue la 1.5.16.</li><li>Pesa 34 MB (la 1.5 pesaba 100 MB).</li><li>Las ocho marcas de la 1.5 (OBS Studio, vMix, Blackmagic ATEM, TriCaster, Roland, Osee GoStream, RGBlink y AVMatrix) y la búsqueda de switchers en la red.</li><li>IFB para el Talento: el Cue del Director y, si eliges una entrada, el audio de programa, con la misma mezcla que la 1.5.</li><li>La ventana también sirve chica, al lado de OBS o vMix.</li><li>Busca actualizaciones sola, pero nunca se instala sin preguntar ni busca mientras hay un switcher conectado o el IFB encendido.</li><li>Usa la configuración que dejó la 1.5.</li></ul>
-<p>Para instalarla: abre el .dmg y arrastra TallyBridge a Aplicaciones (reemplaza a la 1.5).</p>
+            <description><![CDATA[<p>TallyBridge 2.0.1 para Mac.</p>
+<ul><li>El tally sigue mejor los cortes rápidos. Cada corte avisa a TallyComm solo del bus que cambió y, si TallyComm tarda en contestar, los cortes que quedaron en medio ya no se envían: llega directo el último. En una prueba con una Osee, diez cortes en nueve segundos dejaban a la 2.0.0 hasta un segundo atrasada.</li><li>Si se pierde el aviso de un corte que dejaba el program vacío, ahora también se repara.</li></ul>
 ]]></description>
-            <enclosure url="https://github.com/noctavoxfilms/tallybridge/releases/download/v2.0.0/TallyBridge-2.0.0.dmg" length="35954218" type="application/octet-stream" sparkle:edSignature="s6zY/8KtEqFRYaLEhvFjnjSrvWb7Ow9tkqBskD52H/re6o6fyjSeA4LjgYQcpaxLorPc2ODFJH5a2u1e78K0Dg=="/>
+            <enclosure url="https://github.com/noctavoxfilms/tallybridge/releases/download/v2.0.1/TallyBridge-2.0.1.dmg" length="35966307" type="application/octet-stream" sparkle:edSignature="9vK6Y71Md6JZblhRBef/++wOuzXaXHqvsuHEm1x9PdkblxCRfJUrtlkoVAaEhOpEWV2Xo+qtoi2WMMRxybJFAw=="/>
         </item>
     </channel>
 </rss>
