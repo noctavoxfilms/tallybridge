@@ -11,6 +11,20 @@ const http      = require('http')
 const path      = require('path')
 const fs        = require('fs')
 const { execSync } = require('child_process')
+// Windows 11 con «Control inteligente de aplicaciones» bloquea los módulos nativos sin firma, y
+// atem-connection carga @julusian/freetype2 al arrancar: el motor no levantaba y la app mostraba
+// «No se pudo iniciar el servidor». Ese módulo solo dibuja los nombres del multiviewer del ATEM,
+// que TallyBridge no usa, así que no se empaqueta y se reemplaza por uno vacío.
+;(function sinFreetype2 () {
+  const Module = require('module')
+  const cargar = Module._load
+  Module._load = function (request, parent, isMain) {
+    if (request === '@julusian/freetype2') {
+      return { NewMemoryFace () { throw new Error('TallyBridge no incluye freetype2 (nombres del multiviewer del ATEM)') } }
+    }
+    return cargar.apply(this, arguments)
+  }
+})()
 const { Atem }  = require('atem-connection')
 const { discover } = require('./discover')
 

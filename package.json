@@ -1,6 +1,6 @@
 {
   "name": "tallybridge",
-  "version": "1.5.16",
+  "version": "1.5.17",
   "description": "TallyBridge — conecta tu switcher a TallyComm",
   "author": "Noctavox",
   "main": "electron-main.js",
@@ -40,7 +40,8 @@
       "assets/brand/*.png",
       "node_modules/**",
       "!node_modules/electron-builder/**",
-      "!node_modules/.cache/**"
+      "!node_modules/.cache/**",
+      "!node_modules/@julusian/freetype2/**"
     ],
     "mac": {
       "category": "public.app-category.video",
