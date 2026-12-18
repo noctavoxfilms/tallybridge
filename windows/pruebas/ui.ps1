@@ -5,7 +5,8 @@
 #   tamano:<ancho>x<alto>    cambia el tamaño de la ventana (en píxeles de pantalla)
 #   menu                     abre el menú del ícono de la bandeja (sin foco: se cierra solo; mejor bandeja:)
 #   barra                    lista los botones de la barra de tareas
-#   bandeja:<nombre>         hace clic con el mouse en el ícono de la bandeja que empieza así (abre los ocultos si hace falta)
+#   bandeja:<nombre>[=<botón>] clic con el mouse en el ícono de la bandeja que empieza así (abre los ocultos si hace
+#                            falta); foto del ícono y del menú en %TEMP%; con =<botón> aprieta ese botón del menú
 # Nunca se usa para escribir claves: esas las escribe Javier.
 $ProgressPreference = 'SilentlyContinue'
 $accion = '__ACCION__'
@@ -68,8 +69,10 @@ try {
       if ($c.ControlType.ProgrammaticName -match 'Button' -and $c.Name) { $out += ('{0} | {1} | {2}' -f $c.Name, $c.AutomationId, $c.ClassName) }
     }
   } elseif ($Accion -match '^bandeja:(.+)$') {
-    # Hace clic en un botón de la barra de tareas cuyo nombre empieza así (el ícono de TallyBridge).
-    $n = $Matches[1]
+    # Hace clic en un ícono de la bandeja cuyo nombre empieza así (el de TallyBridge). Con «=<botón>»,
+    # además aprieta ese botón del menú que se abre.
+    $n = $Matches[1]; $quiero = ''
+    if ($n -match '^(.+?)=(.+)$') { $n = $Matches[1]; $quiero = $Matches[2] }
     $cond = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'Shell_TrayWnd')
     $barra = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
     Add-Type @"
@@ -96,15 +99,22 @@ public static class C {
       # Windows 11 guarda los íconos nuevos en «Mostrar íconos ocultos».
       $ocultos = $barra.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
         Where-Object { $_.Current.ClassName -eq 'SystemTray.NormalButton' -and $_.Current.AutomationId -eq 'SystemTrayIcon' } | Select-Object -First 1
-      if ($ocultos) {
-        Clic $ocultos; Start-Sleep -Milliseconds 900
-        $cv = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'TopLevelWindowForOverflowXamlIsland')
+      $cv = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'TopLevelWindowForOverflowXamlIsland')
+      # A veces el primer clic en la flecha no abre el panel (o lo cierra): hasta tres intentos.
+      for ($k = 0; $ocultos -and -not $e -and $k -lt 3; $k++) {
+        Clic $ocultos; Start-Sleep -Milliseconds 1200
         $ventana = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cv)
         if ($ventana) { $e = Boton $ventana $n }
       }
     }
     if (-not $e) { $out += 'no está en la barra: ' + $n }
     else {
+      # Foto del ícono (para ver su color) antes del clic.
+      Add-Type -AssemblyName System.Drawing
+      $ri = $e.Current.BoundingRectangle
+      $bi = New-Object Drawing.Bitmap ([int]$ri.Width), ([int]$ri.Height)
+      $gi = [Drawing.Graphics]::FromImage($bi); $gi.CopyFromScreen([int]$ri.X, [int]$ri.Y, 0, 0, $bi.Size); $gi.Dispose()
+      $bi.Save("$env:TEMP\tb-icono.png"); $bi.Dispose()
       Clic $e; $out += 'clic en la barra: ' + $e.Current.Name.Replace("`n", ' / ')
       # Foto del menú desde este mismo proceso: otro script le sacaría el foco y el menú se cerraría.
       Start-Sleep -Milliseconds 1200
@@ -119,7 +129,13 @@ public static class C {
         $bmp.Save("$env:TEMP\tb-menu.png"); $bmp.Dispose()
         $out += ('menú abierto: {0}x{1}, foto en %TEMP%\tb-menu.png' -f [int]$r.Width, [int]$r.Height)
         foreach ($b in $menu.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
-          if ($b.Current.ControlType.ProgrammaticName -match 'Button') { $out += '  botón: ' + $b.Current.Name }
+          if ($b.Current.ControlType.ProgrammaticName -match 'Button') {
+            $out += '  botón: ' + $b.Current.Name
+            if ($quiero -and $b.Current.Name -like "$quiero*") {
+              $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+              $out += '  → apretado'
+            }
+          }
         }
       } else { $out += 'el menú no está abierto' }
     }

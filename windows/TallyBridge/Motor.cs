@@ -14,6 +14,7 @@ public sealed class Motor : IDisposable
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> _pendientes = new();
     private readonly object _escribir = new();
     private long _siguiente;
+    private volatile bool _cerrando;
 
     public event Action<JsonNode>? Evento;
 
@@ -53,6 +54,10 @@ public sealed class Motor : IDisposable
             if (n is null) continue;
             if (n["event"] is JsonNode ev)
             {
+                // Al salir la ventana ya no está: lo que hace el motor (apagar el tally) queda en el registro
+                // de prueba. Sus mensajes nunca llevan la clave de la API.
+                if (_cerrando && ev["type"]?.GetValue<string>() == "log")
+                    Prueba.Anotar("motor al salir: " + ev["data"]?["msg"]?.GetValue<string>());
                 Evento?.Invoke(ev);
                 continue;
             }
@@ -84,8 +89,10 @@ public sealed class Motor : IDisposable
     {
         try
         {
+            _cerrando = true;
             _proceso.StandardInput.Close(); // el motor apaga el tally y sale
             if (!_proceso.WaitForExit(4000)) _proceso.Kill();
+            Prueba.Anotar($"motor cerrado (código {(_proceso.HasExited ? _proceso.ExitCode : -1)})");
         }
         catch
         {
