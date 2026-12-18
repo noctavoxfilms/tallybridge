@@ -151,12 +151,12 @@ func TestRGBlinkConnectAndTally(t *testing.T) {
 	// Un corte: IN2 a PGM, IN3 a PVW. Se apaga la 1 (la 2 pasa de PVW a PGM y no se apaga).
 	tc.reset()
 	sw.SetTally(2, 3)
-	tc.waitPosts(t, "clear 1", "program 2", "preview 3")
+	tc.waitPosts(t, "program 2", "preview 3")
 
 	// Un PGM fuera de 0..3 es «nada en PGM»: se apaga la 2; la 3 sale de PVW y entra la 1.
 	tc.reset()
 	sw.SetRaw(7, 0)
-	tc.waitPosts(t, "clear 2", "clear 3", "preview 1")
+	tc.waitPosts(t, "clear 2", "preview 1")
 	tc.quiet(t, 200*time.Millisecond) // el mismo estado en cada sondeo no manda nada
 
 	// Un paquete de otro largo se ignora con un aviso.

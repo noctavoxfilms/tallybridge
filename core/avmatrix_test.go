@@ -66,7 +66,7 @@ func TestAVMatrixConnectAndTally(t *testing.T) {
 		t.Fatalf("mapeo: %v", m)
 	}
 	// Volcado: 12 [1] (PGM) y después 13 [2] (PVW). La ruta de una clave manda el program cada vez.
-	tc.waitPosts(t, "program 1", "program 1", "preview 2")
+	tc.waitPosts(t, "program 1", "preview 2")
 	// Los volcados siguientes traen lo mismo: no se manda nada.
 	tc.quiet(t, 200*time.Millisecond)
 
@@ -101,15 +101,15 @@ func TestAVMatrixConnectAndTally(t *testing.T) {
 	// Corte: IN2 a PGM (el PVW sigue en IN2: la 2 no se apaga) y después IN3 a PVW.
 	tc.reset()
 	sw.SetPgm(2)
-	tc.waitPosts(t, "clear 1", "program 2")
+	tc.waitPosts(t, "program 2")
 	sw.SetPvw(3)
-	tc.waitPosts(t, "clear 1", "program 2", "program 2", "preview 3")
+	tc.waitPosts(t, "program 2", "preview 3")
 
 	// Nuevo en la 2.0: con 4 entradas, la 5 (en la HVS0402U, el generador de patrones) es «nada»,
 	// aunque input_5 tenga cámara por otra marca (la 1.5 encendía la 5).
 	tc.reset()
 	sw.SetPgm(5)
-	tc.waitPosts(t, "clear 2", "preview 3")
+	tc.waitPosts(t, "clear 2")
 	tc.quiet(t, 200*time.Millisecond)
 
 	// DESCONECTAR apaga lo que encendió en un solo pedido y suelta el puerto.
@@ -140,7 +140,7 @@ func TestAVMatrixFTB(t *testing.T) {
 			if err := e.Connect(avmatrixCfg(e, 4)); err != nil {
 				t.Fatal(err)
 			}
-			tc.waitPosts(t, "program 1", "program 1", "preview 2")
+			tc.waitPosts(t, "program 1", "preview 2")
 			tc.reset()
 			sw.SetFTB(true)
 			tc.waitPosts(t, "clear 1", "clear 2")
@@ -165,14 +165,14 @@ func TestAVMatrixFTBResync(t *testing.T) {
 	if err := e.Connect(avmatrixCfg(e, 4)); err != nil {
 		t.Fatal(err)
 	}
-	tc.waitPosts(t, "program 1", "program 1", "preview 2")
+	tc.waitPosts(t, "program 1", "preview 2")
 	sw.SetFTB(true)
-	tc.waitPosts(t, "program 1", "program 1", "preview 2", "clear 1", "clear 2")
+	tc.waitPosts(t, "program 1", "preview 2", "clear 1", "clear 2")
 	tc.reset()
 	sw.SetState(3, 4) // cambia sin empujar
 	sw.SetFTB(false)
 	// Primero vuelve lo último que se sabía (1 y 2); la sincronía trae 3 y 4.
-	tc.waitPosts(t, "program 1", "preview 2", "clear 1", "program 3", "preview 2", "clear 2", "program 3", "preview 4")
+	tc.waitPosts(t, "program 1", "preview 2", "program 3", "preview 4")
 	n := 0
 	for _, f := range sw.Received() {
 		if bytes.Equal(f, avmSyncFrame) {
@@ -237,7 +237,7 @@ func TestAVMatrixLostAndReconnect(t *testing.T) {
 	if err := e.Connect(avmatrixCfg(e, 4)); err != nil {
 		t.Fatal(err)
 	}
-	tc.waitPosts(t, "program 1", "program 1", "preview 2")
+	tc.waitPosts(t, "program 1", "preview 2")
 	tc.reset()
 	drainEvents(e)
 	sw.SetSilent(true)
@@ -249,7 +249,7 @@ func TestAVMatrixLostAndReconnect(t *testing.T) {
 	}
 	sw.SetSilent(false)
 	waitFor(t, "reconectado", e.IsConnected)
-	tc.waitPosts(t, "clear [1 2]", "program 1", "program 1", "preview 2")
+	tc.waitPosts(t, "clear [1 2]", "program 1", "preview 2")
 }
 
 // PROBAR: contesta con las entradas configuradas, no queda conectado, no manda nada a TallyComm,
@@ -319,10 +319,10 @@ func TestAVMatrixInputs(t *testing.T) {
 			rgbAvmFindLog(t, rgbAvmLogs(drainEvents(e)), fmt.Sprintf("Auto-mapeados %d inputs → cámaras", c.mapped))
 			if c.want == 16 {
 				// La 9 existe pero no tiene cámara: al pasar a PGM se apaga la 1 y no se enciende nada.
-				tc.waitPosts(t, "program 1", "program 1", "preview 2")
+				tc.waitPosts(t, "program 1", "preview 2")
 				tc.reset()
 				sw.SetPgm(9)
-				tc.waitPosts(t, "clear 1", "preview 2")
+				tc.waitPosts(t, "clear 1")
 			}
 		})
 	}

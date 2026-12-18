@@ -38,20 +38,20 @@ func TestOseeConnectAndTally(t *testing.T) {
 	e := newTestEngine(t, tc.URL)
 	connectOsee(t, e)
 
-	// Como la 1.5: el bus de programa se manda entero cada vez que cambia cualquiera de los dos buses
-	// (llega pgmTally y después pvwTally).
+	// La switcher manda pgmTally y después pvwTally: desde la 2.0.1 cada bus sale solo si cambió (la 1.5
+	// y la 2.0.0 repetían el program).
 	// Las 8 primeras fuentes (IN1..IN4 y 4001..4004) quedan en las cámaras 1..8.
 	waitFor(t, "mapeo automático", func() bool { return e.mappingCopy()["src_4004"] == 8 })
 	m := e.mappingCopy()
 	if m["src_1"] != 1 || m["src_4001"] != 5 || m["src_3010"] != 0 {
 		t.Fatalf("mapeo: %v", m)
 	}
-	tc.waitPosts(t, "program [1]", "program [1]", "preview [2]")
+	tc.waitPosts(t, "program [1]", "preview [2]")
 
 	// Un corte: IN2 a PGM, IN3 a PVW. La switcher empuja los dos buses en tramas separadas.
 	tc.reset()
 	sw.SetTally([]int{2}, []int{3})
-	tc.waitPosts(t, "program [2]", "program [2]", "preview [3]")
+	tc.waitPosts(t, "program [2]", "preview [3]")
 
 	// Una transición: los dos lados al aire; el PVW queda en negro (0): se apaga el que salió.
 	tc.reset()
@@ -64,7 +64,7 @@ func TestOseeConnectAndTally(t *testing.T) {
 	// IN8 (4004) también es una cámara: en la 1.5.0 las entradas 5-8 apagaban el tally.
 	tc.reset()
 	sw.SetTally([]int{4004}, []int{4001})
-	tc.waitPosts(t, "program [8]", "program [8]", "preview [5]")
+	tc.waitPosts(t, "program [8]", "preview [5]")
 
 	// DESCONECTAR apaga todo lo que encendió, en un solo pedido.
 	tc.reset()
@@ -132,11 +132,11 @@ func TestOseeLostAndReconnect(t *testing.T) {
 	sw.Pgm, sw.Pvw = []int{1}, []int{2}
 	e := newTestEngine(t, tc.URL)
 	connectOsee(t, e)
-	tc.waitPosts(t, "program [1]", "program [1]", "preview [2]")
+	tc.waitPosts(t, "program [1]", "preview [2]")
 	tc.reset()
 	sw.Drop()
 	// clear de lo encendido; al reconectar vuelve el estado.
-	tc.waitPosts(t, "clear [1 2]", "program [1]", "program [1]", "preview [2]")
+	tc.waitPosts(t, "clear [1 2]", "program [1]", "preview [2]")
 	waitFor(t, "reconectado", e.IsConnected)
 }
 

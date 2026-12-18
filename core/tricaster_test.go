@@ -71,7 +71,7 @@ func TestTricasterConnectAndTally(t *testing.T) {
 	tc.waitPosts(t, "program [1 3]", "preview [2]")
 	tc.reset()
 	sw.SetTally([]int{1, 3}, nil) // PVW a un DDR: se apaga la que estaba en verde
-	tc.waitPosts(t, "program [1 3]", "clear [2]")
+	tc.waitPosts(t, "clear [2]")
 	if n := sw.Requests("shortcut_states"); n != 0 {
 		t.Fatalf("leyó shortcut_states con el diccionario tally andando: %d", n)
 	}

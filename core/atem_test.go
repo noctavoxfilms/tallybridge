@@ -182,10 +182,11 @@ func TestAtemKeys(t *testing.T) {
 		do   func()
 		want []string
 	}{
-		{func() { sw.Key(0, true, 3) }, []string{"program [1 3]", "preview [2]"}},
-		{func() { sw.DSK(1, true, 4) }, []string{"program [1 3 4]", "preview [2]"}},
-		{func() { sw.Key(0, false, 3) }, []string{"program [1 4]", "preview [2]"}},
-		{func() { sw.DSK(1, false, 4) }, []string{"program [1]", "preview [2]"}},
+		// El preview no cambia: solo sale el program (desde la 2.0.1).
+		{func() { sw.Key(0, true, 3) }, []string{"program [1 3]"}},
+		{func() { sw.DSK(1, true, 4) }, []string{"program [1 3 4]"}},
+		{func() { sw.Key(0, false, 3) }, []string{"program [1 4]"}},
+		{func() { sw.DSK(1, false, 4) }, []string{"program [1]"}},
 		// El relleno es la cámara del preview: pasa a rojo y deja de estar en verde (no hace falta
 		// un clear: la cámara sigue encendida, en PGM).
 		{func() { sw.Key(1, true, 2) }, []string{"program [1 2]"}},
@@ -219,7 +220,7 @@ func TestAtemOldProtocol(t *testing.T) {
 	tc.waitPosts(t, "program [1 3]", "preview [2]")
 	tc.reset()
 	sw.DSK(0, false, 3)
-	tc.waitPosts(t, "program [1]", "preview [2]")
+	tc.waitPosts(t, "program [1]")
 }
 
 // Paquetes perdidos en el volcado: la ATEM los reenvía en orden y el driver no lee nada salteado.

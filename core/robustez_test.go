@@ -304,8 +304,10 @@ func (f *fakeTallyComm) keys() []string {
 	return out
 }
 
-// Un 503 deja la cámara en duda: al segundo se manda el clear de lo que salió y el estado de ahora,
-// con «(reintento)» en el registro. Cada pedido lleva la clave del evento.
+// Un 503 deja en duda las cámaras del cambio: al segundo se manda el clear de lo que salió y el estado
+// de ahora, con «(reintento)» en el registro. Cada pedido lleva la clave del evento.
+// Desde la 2.0.1 el corte es un solo «program 3» (el preview no cambia, y program reemplaza al 1): si
+// ese no llega, el 1 queda encendido en TallyComm, y el reenvío lo apaga.
 func TestTallyResendAfterFailure(t *testing.T) {
 	tc := newFakeTallyComm(t)
 	d := installFake(t)
@@ -313,17 +315,17 @@ func TestTallyResendAfterFailure(t *testing.T) {
 	connectFake(t, e, tc)
 	drainEvents(e)
 
-	tc.failNext(503) // el «clear 1» del corte
+	tc.failNext(503) // el «program 3» del corte
 	d.sink().TallySingle("C", "B")
-	tc.waitPosts(t, "program 3", "preview 2", "clear [1]", "program [3]", "preview [2]")
+	tc.waitPosts(t, "clear [1]", "program [3]", "preview [2]")
 	for _, k := range tc.keys() {
 		if k != "tk_prueba" {
 			t.Fatalf("clave del evento: %q", tc.keys())
 		}
 	}
 	evs := drainEvents(e)
-	if l, ok := findKey(evs, "logTallyHttp"); !ok || l.Params["label"] != "cam1 CLEAR" || l.Params["status"] != float64(503) ||
-		l.Msg != "TALLY cam1 CLEAR → Error HTTP 503" {
+	if l, ok := findKey(evs, "logTallyHttp"); !ok || l.Params["label"] != "cam3 PROGRAM" || l.Params["status"] != float64(503) ||
+		l.Msg != "TALLY cam3 PROGRAM → Error HTTP 503" {
 		t.Fatalf("falla: %+v", l)
 	}
 	if l, ok := findKey(evs, "logTallyRetryOk"); !ok || l.Params["label"] != "cam1 CLEAR" || l.Msg != "TALLY cam1 CLEAR (reintento) → ✓ OK" {
@@ -342,9 +344,11 @@ func TestTallyNoResendOnClientError(t *testing.T) {
 
 	tc.failNext(401)
 	d.sink().TallySingle("C", "B")
-	tc.waitPosts(t, "program 3", "preview 2")
 	tc.quiet(t, 1500*time.Millisecond)
-	if l, ok := findKey(drainEvents(e), "logTallyUnauthorized"); !ok || l.Params["label"] != "cam1 CLEAR" {
+	if g := tc.got(); len(g) != 0 {
+		t.Fatalf("hubo reenvío: %q", g)
+	}
+	if l, ok := findKey(drainEvents(e), "logTallyUnauthorized"); !ok || l.Params["label"] != "cam3 PROGRAM" {
 		t.Fatalf("401: %+v", l)
 	}
 }
@@ -448,14 +452,14 @@ func TestObsRemapLiveScene(t *testing.T) {
 	if err := e.SetMapping("Cam 1", 4); err != nil {
 		t.Fatal(err)
 	}
-	tc.waitPosts(t, "clear [1]", "program [4]", "preview [2]")
+	tc.waitPosts(t, "program [4]")
 	if st := e.Status(); !intsEqual(st["pgmCams"].([]int), []int{4}) {
 		t.Fatalf("PGM: %v", st["pgmCams"])
 	}
 
 	tc.reset()
 	sw.SetProgram("Cam 3")
-	tc.waitPosts(t, "clear 4", "program 3", "preview 2")
+	tc.waitPosts(t, "program 3")
 }
 
 // CFG-03: guardar no borra lo que el motor no usa (la opción escondida logCommands, lo que escriba

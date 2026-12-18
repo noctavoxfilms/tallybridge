@@ -37,7 +37,8 @@ type fakeTallyComm struct {
 	*httptest.Server
 	mu     sync.Mutex
 	posts  []tallyPost
-	status []int // códigos a devolver, en orden (vacío = 200)
+	status []int         // códigos a devolver, en orden (vacío = 200)
+	delay  time.Duration // demora de cada respuesta (un servidor lejano)
 }
 
 func newFakeTallyComm(t *testing.T) *fakeTallyComm {
@@ -55,6 +56,10 @@ func newFakeTallyComm(t *testing.T) *fakeTallyComm {
 			p.Cameras = []int{}
 		}
 		p.Key = r.Header.Get("x-tallycomm-key")
+		f.mu.Lock()
+		delay := f.delay
+		f.mu.Unlock()
+		time.Sleep(delay)
 		f.mu.Lock()
 		code := 200
 		if len(f.status) > 0 {
@@ -88,6 +93,55 @@ func (f *fakeTallyComm) got() []string {
 		out[i] = p.String()
 	}
 	return out
+}
+
+// serverState: cómo quedaron los buses en TallyComm con los pedidos aceptados, con las reglas de
+// index.js (POST /api/tally).
+func (f *fakeTallyComm) serverState() busState {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	st := busState{pgm: []int{}, pvw: []int{}}
+	for _, p := range f.posts {
+		cams := p.Cameras
+		if p.Camera != nil {
+			cams = []int{*p.Camera}
+		}
+		applyServer(&st, p.Bus, cams)
+	}
+	return st
+}
+
+// applyServer: un pedido, con las reglas del servidor.
+func applyServer(st *busState, bus string, cams []int) {
+	minus := func(a, b []int) []int {
+		out := []int{}
+		for _, x := range a {
+			if !containsInt(b, x) {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	switch bus {
+	case "program":
+		st.pgm = append([]int{}, cams...)
+		st.pvw = minus(st.pvw, cams)
+	case "preview":
+		if w := minus(cams, st.pgm); len(w) > 0 {
+			st.pvw = w
+		}
+	case "clear":
+		st.pgm, st.pvw = minus(st.pgm, cams), minus(st.pvw, cams)
+	}
+}
+
+func containsInt(a []int, x int) bool {
+	for _, y := range a {
+		if y == x {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *fakeTallyComm) reset() {

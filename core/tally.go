@@ -12,6 +12,13 @@ package core
 // no llega (sin red, tiempo agotado, 429 o 5xx), el motor vuelve a mandar el estado completo de lo
 // que está al aire, con esperas crecientes, hasta que TallyComm lo acepte. No reenvía pedidos viejos
 // uno por uno (eso podría volver a encender una cámara que ya salió): manda lo que hay ahora.
+//
+// Desde la 2.0.1 (prueba con la Osee real del 18 dic 2026: 10 cortes en 9 s generaron 22 pedidos y el
+// tally llegó a ir 1 s atrasado; la 1.5, hasta 2,5 s):
+//   - cada cambio manda solo el bus que cambió (tallyOps);
+//   - si el cambio anterior todavía espera en la fila sin haber salido, el nuevo lo reemplaza: se
+//     recalcula desde lo que había antes de ese cambio, y los estados intermedios no se envían
+//     (tallyBatch). Lo que ya empezó a salir no se toca.
 
 import (
 	"bytes"
@@ -39,6 +46,25 @@ type tallyReq struct {
 	dest   dest
 	retry  bool // es parte de un reenvío
 	done   chan struct{}
+	// batch: el cambio de estado del que salió este pedido (nil en un clear general o un reenvío,
+	// que no se reemplazan).
+	batch *tallyBatch
+	// extra: lo que esperaba a pedidos que se reemplazaron; se avisa cuando sale este, el último del
+	// cambio que los reemplazó.
+	extra []chan struct{}
+}
+
+// busState: las cámaras de cada bus. Los dos buses nunca comparten cámaras.
+type busState struct{ pgm, pvw []int }
+
+// tallyBatch: los pedidos de un cambio de estado. Mientras ninguno salió, el cambio siguiente hacia el
+// mismo destino lo reemplaza: se recalcula desde from (lo que había antes de este cambio) hasta el
+// estado nuevo, y los intermedios no llegan a TallyComm.
+type tallyBatch struct {
+	dest    dest
+	from    busState
+	force   bool
+	started bool // ya salió el primero (lo marca pop, con el lock de la cola)
 }
 
 type tallyQueue struct {
@@ -65,6 +91,9 @@ func (q *tallyQueue) pop(ctx context.Context) *tallyReq {
 		if len(q.items) > 0 {
 			r := q.items[0]
 			q.items = q.items[1:]
+			if r.batch != nil {
+				r.batch.started = true
+			}
 			q.mu.Unlock()
 			return r
 		}
@@ -75,6 +104,28 @@ func (q *tallyQueue) pop(ctx context.Context) *tallyReq {
 			return nil
 		}
 	}
+}
+
+// takeTail saca del final de la fila el cambio que todavía no empezó a salir, si va al destino d.
+// Devuelve el cambio y sus pedidos, o nil si no hay ninguno que se pueda reemplazar.
+func (q *tallyQueue) takeTail(d dest) (*tallyBatch, []*tallyReq) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := len(q.items)
+	if n == 0 {
+		return nil, nil
+	}
+	b := q.items[n-1].batch
+	if b == nil || b.started || b.dest != d {
+		return nil, nil
+	}
+	i := n
+	for i > 0 && q.items[i-1].batch == b {
+		i--
+	}
+	taken := append([]*tallyReq(nil), q.items[i:]...)
+	q.items = q.items[:i]
+	return b, taken
 }
 
 func (q *tallyQueue) empty() bool {
@@ -92,6 +143,9 @@ func (e *Engine) runTally(ctx context.Context) {
 		}
 		e.postSafe(r)
 		close(r.done)
+		for _, c := range r.extra {
+			close(c)
+		}
 	}
 }
 
@@ -135,6 +189,139 @@ func (e *Engine) sendCamerasLocked(cams []int, bus string) <-chan struct{} {
 		return done
 	}
 	return e.enqueueLocked(cams, false, bus, camsLabel(cams)+" "+strings.ToUpper(bus))
+}
+
+// tallyOp: un pedido por hacer, antes de elegir la forma ({camera} o {cameras}).
+type tallyOp struct {
+	cams []int
+	bus  string
+}
+
+// tallyOps: los pedidos que llevan TallyComm de from a to, con sus reglas (index.js, POST /api/tally):
+// program reemplaza el bus y saca esas cámaras del preview; preview reemplaza el bus, salvo que todas
+// sus cámaras estén en program (entonces lo ignora); clear saca las cámaras de los dos buses.
+//   - Solo se manda el bus que cambió.
+//   - Un preview que queda vacío se apaga con clear, después del program: TallyComm ignora un preview
+//     vacío, y el rojo sale primero.
+//   - Un program que queda vacío se manda como «program []»; con single (la forma {camera}, que no
+//     puede decir «nada»), con un clear de sus cámaras. Va antes que el preview: una cámara que pasa
+//     de program a preview no se puede poner en preview mientras siga en program (con single, en la
+//     1.5 y en la 2.0.0 quedaba en rojo si el program pasaba a una escena sin cámara).
+//   - force (lo primero después de conectar, de cambiar de evento o de un clear general): program se
+//     manda aunque no haya cambiado, vacío incluido, y preview si tiene cámaras, por si TallyComm
+//     quedó con algo de antes.
+//
+// Vale para cualquier from y to, no solo para dos estados seguidos: así se puede reemplazar un cambio
+// que todavía no salió.
+func tallyOps(from, to busState, single, force bool) []tallyOp {
+	inPgm := map[int]bool{}
+	for _, c := range to.pgm {
+		inPgm[c] = true
+	}
+	// Antes del program: con single, las de un program que queda vacío.
+	var before, after []int
+	if len(to.pgm) == 0 && single {
+		before = append(before, from.pgm...)
+	}
+	// Después del program y del preview (el rojo sale primero): las de un preview que queda vacío.
+	if len(to.pvw) == 0 {
+		for _, c := range from.pvw {
+			if !inPgm[c] {
+				after = append(after, c)
+			}
+		}
+	}
+	var mid []tallyOp
+	if (len(to.pgm) > 0 && (force || !sameCams(from.pgm, to.pgm))) ||
+		(len(to.pgm) == 0 && !single && (force || len(from.pgm) > 0)) {
+		mid = append(mid, tallyOp{cams: append([]int{}, to.pgm...), bus: "program"})
+	}
+	if len(to.pvw) > 0 && (force || !sameCams(from.pvw, to.pvw)) {
+		mid = append(mid, tallyOp{cams: append([]int{}, to.pvw...), bus: "preview"})
+	}
+	if len(mid) == 0 { // sin nada en medio, un solo clear
+		before, after = append(before, after...), nil
+	}
+	var ops []tallyOp
+	if len(before) > 0 {
+		sort.Ints(before)
+		ops = append(ops, tallyOp{cams: before, bus: "clear"})
+	}
+	ops = append(ops, mid...)
+	if len(after) > 0 {
+		sort.Ints(after)
+		ops = append(ops, tallyOp{cams: after, bus: "clear"})
+	}
+	return ops
+}
+
+// sameCams: las mismas cámaras, sin importar el orden.
+func sameCams(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	x, y := append([]int{}, a...), append([]int{}, b...)
+	sort.Ints(x)
+	sort.Ints(y)
+	for i := range x {
+		if x[i] != y[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// transitionLocked lleva el tally de lo que está al aire a pgm/pvw (las de pvw no están en pgm). Si el
+// cambio anterior hacia el mismo evento todavía espera en la fila, lo reemplaza (ver tallyBatch).
+// single: la forma {camera} de la 1.5 para las switchers de una escena por bus (OBS, vMix…); el
+// servidor la trata igual que {cameras} con una sola.
+func (e *Engine) transitionLocked(pgm, pvw []int, single bool) {
+	to := busState{pgm: append([]int{}, pgm...), pvw: append([]int{}, pvw...)}
+	from := busState{pgm: e.onAirPgm, pvw: e.onAirPvw}
+	force := e.fresh
+	e.onAirPgm, e.onAirPvw = to.pgm, to.pvw
+	e.fresh = false
+	if e.probing {
+		return
+	}
+	d := dest{room: e.cfg.TallyRoom, url: e.cfg.TallyURL, key: e.cfg.TallyAPIKey}
+	var waiting []chan struct{}
+	if b, old := e.tq.takeTail(d); b != nil {
+		from, force = b.from, b.force
+		for _, r := range old {
+			waiting = append(waiting, r.done)
+			waiting = append(waiting, r.extra...)
+		}
+	}
+	b := &tallyBatch{dest: d, from: from, force: force}
+	var last *tallyReq
+	push := func(cams []int, one bool, bus string) {
+		label := camsLabel(cams) + " " + strings.ToUpper(bus)
+		if one {
+			label = fmt.Sprintf("cam%d %s", cams[0], strings.ToUpper(bus))
+		}
+		last = &tallyReq{cams: cams, single: one, bus: bus, label: label, dest: d, batch: b, done: make(chan struct{})}
+		e.tq.push(last)
+	}
+	for _, op := range tallyOps(from, to, single, force) {
+		switch {
+		case single && len(op.cams) == 1:
+			push(op.cams, true, op.bus)
+		case single && op.bus == "clear":
+			for _, c := range op.cams {
+				push([]int{c}, true, "clear")
+			}
+		default:
+			push(op.cams, false, op.bus)
+		}
+	}
+	if last == nil {
+		for _, c := range waiting {
+			close(c)
+		}
+		return
+	}
+	last.extra = waiting
 }
 
 func camsLabel(cams []int) string { return camsLabelOr(cams, "ninguna") }
@@ -261,6 +448,13 @@ func (e *Engine) tallyFailed(r *tallyReq) {
 	}
 	for _, c := range r.cams {
 		set[c] = true
+	}
+	// Un pedido de un cambio también puede haber dejado encendidas las cámaras de antes (un «program []»
+	// que no llegó no tiene cámaras propias): quedan en duda, y el reenvío apaga las que ya no están.
+	if r.batch != nil {
+		for _, c := range append(append([]int{}, r.batch.from.pgm...), r.batch.from.pvw...) {
+			set[c] = true
+		}
 	}
 	if e.resyncTimer != nil {
 		return

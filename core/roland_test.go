@@ -145,11 +145,11 @@ func TestRolandConnectAndTally(t *testing.T) {
 	tc.waitPosts(t, "program [2]")
 	tc.reset()
 	sw.Set(3, "selected")
-	tc.waitPosts(t, "program [2]", "preview [3]")
+	tc.waitPosts(t, "preview [3]")
 	// PVW a nada (negro, barras): se apaga la que estaba en verde.
 	tc.reset()
 	sw.Set(3, "unselected")
-	tc.waitPosts(t, "program [2]", "clear [3]")
+	tc.waitPosts(t, "clear [3]")
 
 	// DESCONECTAR apaga lo encendido en un solo pedido y después no llega nada más.
 	tc.reset()
@@ -225,10 +225,10 @@ func TestRolandInputFailsOneCycle(t *testing.T) {
 
 	// Sin respuesta de esa entrada por 5 ciclos seguidos: se apaga.
 	sw.Break(1, -1)
-	tc.waitPosts(t, "program []", "preview [2]")
+	tc.waitPosts(t, "program []")
 	tc.reset()
 	sw.Break(1, 0)
-	tc.waitPosts(t, "program [1]", "preview [2]")
+	tc.waitPosts(t, "program [1]")
 }
 
 // El equipo deja de contestar: a los 5 ciclos sin ninguna respuesta se apaga el tally y se reconecta.

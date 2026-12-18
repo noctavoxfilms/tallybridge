@@ -50,6 +50,9 @@ type Engine struct {
 	// al desconectar, al perder la switcher o al salir.
 	onAirPgm, onAirPvw         []int
 	lastMultiPgm, lastMultiPvw *string
+	// fresh: lo próximo que se mande es lo primero después de conectar, de cambiar de evento o de un
+	// clear general (ver tallyOps, force).
+	fresh bool
 
 	manualDisconnect bool
 	reconnectTimer   *time.Timer
@@ -83,7 +86,7 @@ func New(path, version string) *Engine {
 		path = ConfigPath()
 	}
 	e := &Engine{path: path, version: version, tq: newTallyQueue(), ev: newEventQueue(),
-		httpc: &http.Client{}, probeWait: 900 * time.Millisecond, reconnectBase: 4 * time.Second}
+		httpc: &http.Client{}, probeWait: 900 * time.Millisecond, reconnectBase: 4 * time.Second, fresh: true}
 	s, err := loadSaved(path)
 	e.cfg, e.mapping, e.history = s.Config, s.Mapping, s.History
 	e.extra, e.extraConfig = s.extra, s.extraConfig
@@ -432,15 +435,10 @@ func (e *Engine) updateSingle(id uint64, newPgm, newPvw string) {
 		return // sin cambios
 	}
 	nextPgmCam, nextPvwCam := e.camOfLocked(newPgm), e.camOfLocked(newPvw)
-	// Se apaga lo que salió. Dos escenas pueden ser la misma cámara: entonces sigue encendida.
-	// Nuevo en la 2.0: lo que salió se toma de lo que se envió (onAir), no del mapeo de ahora; en la 1.5,
-	// si el operador cambiaba el mapeo de la escena al aire, el corte siguiente apagaba la cámara nueva
-	// y la vieja quedaba en rojo.
-	for _, c := range append(append([]int{}, e.onAirPgm...), e.onAirPvw...) {
-		if c != nextPgmCam && c != nextPvwCam {
-			e.sendDirectLocked(c, "clear")
-		}
-	}
+	// Lo que salió se toma de lo que se envió (onAir), no del mapeo de ahora (nuevo en la 2.0: en la
+	// 1.5, si el operador cambiaba el mapeo de la escena al aire, el corte siguiente apagaba la cámara
+	// nueva y la vieja quedaba en rojo). Dos escenas pueden ser la misma cámara: entonces sigue
+	// encendida, en program.
 	e.pgmScene, e.pvwScene = newPgm, newPvw
 	e.pgmScenes, e.pvwScenes = []string{}, []string{}
 	if newPgm != "" {
@@ -449,19 +447,14 @@ func (e *Engine) updateSingle(id uint64, newPgm, newPvw string) {
 	if newPvw != "" {
 		e.pvwScenes = []string{newPvw}
 	}
+	pgm, pvw := []int{}, []int{}
 	if nextPgmCam != 0 {
-		e.sendDirectLocked(nextPgmCam, "program")
+		pgm = []int{nextPgmCam}
 	}
 	if nextPvwCam != 0 && nextPvwCam != nextPgmCam {
-		e.sendDirectLocked(nextPvwCam, "preview")
+		pvw = []int{nextPvwCam}
 	}
-	e.onAirPgm, e.onAirPvw = []int{}, []int{}
-	if nextPgmCam != 0 {
-		e.onAirPgm = []int{nextPgmCam}
-	}
-	if nextPvwCam != 0 && nextPvwCam != nextPgmCam {
-		e.onAirPvw = []int{nextPvwCam}
-	}
+	e.transitionLocked(pgm, pvw, true)
 	e.emitStatusLocked()
 }
 
@@ -499,23 +492,9 @@ func (e *Engine) updateMulti(id uint64, pgmKeys, pvwKeys []string) {
 	if len(e.pvwScenes) > 0 {
 		e.pvwScene = e.pvwScenes[0]
 	}
-	e.sendCamerasLocked(pgm, "program")
-	// TallyComm ignora un PREVIEW vacío (solo pone ese bus), así que un PVW en negro, barras o un
-	// reproductor dejaba la última cámara en verde. Se apagan las que salieron.
-	if len(pvw) > 0 {
-		e.sendCamerasLocked(pvw, "preview")
-	} else {
-		var gone []int
-		for _, c := range e.onAirPvw {
-			if !inPgm[c] {
-				gone = append(gone, c)
-			}
-		}
-		if len(gone) > 0 {
-			e.sendCamerasLocked(gone, "clear")
-		}
-	}
-	e.onAirPgm, e.onAirPvw = pgm, pvw
+	// TallyComm ignora un PREVIEW vacío, así que un PVW en negro, barras o un reproductor dejaba la
+	// última cámara en verde: tallyOps apaga las que salieron.
+	e.transitionLocked(pgm, pvw, false)
 	e.emitStatusLocked()
 }
 
@@ -541,6 +520,7 @@ func (e *Engine) clearAllLocked() <-chan struct{} {
 	sort.Ints(cams)
 	e.onAirPgm, e.onAirPvw = []int{}, []int{}
 	e.lastMultiPgm, e.lastMultiPvw = nil, nil
+	e.fresh = true
 	changed := e.pgmScene != "" || e.pvwScene != "" || len(e.pgmScenes) > 0 || len(e.pvwScenes) > 0
 	e.pgmScene, e.pvwScene = "", ""
 	e.pgmScenes, e.pvwScenes = []string{}, []string{}
@@ -828,28 +808,7 @@ func (e *Engine) retallyLocked() {
 	if joinInts(pgm) == joinInts(e.onAirPgm) && joinInts(pvw) == joinInts(e.onAirPvw) {
 		return
 	}
-	keep := map[int]bool{}
-	for _, c := range append(append([]int{}, pgm...), pvw...) {
-		keep[c] = true
-	}
-	var gone []int
-	for _, c := range append(append([]int{}, e.onAirPgm...), e.onAirPvw...) {
-		if !keep[c] {
-			gone = append(gone, c)
-			keep[c] = true // una sola vez
-		}
-	}
-	sort.Ints(gone)
-	if len(gone) > 0 {
-		e.sendCamerasLocked(gone, "clear")
-	}
-	if len(pgm) > 0 {
-		e.sendCamerasLocked(pgm, "program")
-	}
-	if len(pvw) > 0 {
-		e.sendCamerasLocked(pvw, "preview")
-	}
-	e.onAirPgm, e.onAirPvw = pgm, pvw
+	e.transitionLocked(pgm, pvw, false)
 	pk, vk := joinInts(pgm), joinInts(pvw)
 	e.lastMultiPgm, e.lastMultiPvw = &pk, &vk
 	e.emitStatusLocked()
@@ -951,6 +910,7 @@ func (e *Engine) Probe(sw, host string, port int, password *string) ProbeResult 
 	// cámaras que este puente nunca encendió.
 	e.onAirPgm, e.onAirPvw = []int{}, []int{}
 	e.lastMultiPgm, e.lastMultiPvw = nil, nil
+	e.fresh = true
 	e.probing = false
 	e.manualDisconnect = false
 	e.emitStatusLocked()

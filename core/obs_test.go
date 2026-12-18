@@ -126,12 +126,12 @@ func TestObsConnectAndTally(t *testing.T) {
 	// Un corte: la cámara que salió se apaga y el preview se vuelve a mandar (como la 1.5).
 	tc.reset()
 	sw.SetProgram("Cam 3")
-	tc.waitPosts(t, "clear 1", "program 3", "preview 2")
+	tc.waitPosts(t, "program 3")
 
 	// El preview pasa a una escena sin cámara.
 	tc.reset()
 	sw.SetPreview("Wide")
-	tc.waitPosts(t, "clear 2", "program 3")
+	tc.waitPosts(t, "clear 2")
 
 	// Transición que intercambia program y preview y solo avisa el program: el preview nuevo se lee a
 	// los 120 ms.
@@ -243,15 +243,15 @@ func TestObsStudioMode(t *testing.T) {
 	// Al prender el modo estudio OBS pone el program en el preview (la misma cámara: nada en verde).
 	tc.reset()
 	sw.SetStudio(true)
-	tc.waitPosts(t, "program 1")
+	tc.waitPosts(t)
 	tc.reset()
 	sw.SetPreview("Cam 2")
-	tc.waitPosts(t, "program 1", "preview 2")
+	tc.waitPosts(t, "preview 2")
 
 	// Al apagarlo el preview desaparece: la cámara 2 se apaga (en la 1.5 quedaba en verde).
 	tc.reset()
 	sw.SetStudio(false)
-	tc.waitPosts(t, "clear 2", "program 1")
+	tc.waitPosts(t, "clear 2")
 	if st := e.Status(); st["pvwScene"] != nil {
 		t.Fatalf("preview: %v", st["pvwScene"])
 	}
@@ -274,7 +274,7 @@ func TestObsEventDuringInitialState(t *testing.T) {
 	if err := e.Connect(obsConfig(e, sw, "")); err != nil {
 		t.Fatal(err)
 	}
-	tc.waitPosts(t, "program 1", "preview 2", "clear 1", "program 3", "preview 2")
+	tc.waitPosts(t, "program 1", "preview 2", "program 3")
 	if st := e.Status(); st["pgmScene"] != "Cam 3" {
 		t.Fatalf("program: %v", st["pgmScene"])
 	}
