@@ -17,9 +17,10 @@
 #
 # Después: commit de mac/actualizaciones/appcast.xml y de las notas.
 set -euo pipefail
-cd "$(dirname "$0")"
 NOTAS="${1:-}"
 [ -f "$NOTAS" ] || { echo "uso: mac/publicar.sh <archivo de notas>" >&2; exit 1; }
+NOTAS="$(cd "$(dirname "$NOTAS")" && pwd)/$(basename "$NOTAS")"
+cd "$(dirname "$0")"
 
 REPO="noctavoxfilms/tallybridge"
 RAMA="v2-nativa"
