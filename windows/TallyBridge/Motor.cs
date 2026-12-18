@@ -1,17 +1,15 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 
 namespace TallyBridge;
 
 // El motor de la 2.0 (core/cmd/motor) como programa aparte, una línea JSON por mensaje. En Windows no
-// va como DLL: el Control inteligente de aplicaciones bloquea las DLL sin firma.
+// va como DLL: el Control inteligente de aplicaciones bloquea las DLL sin firma. Los mensajes se arman
+// con JsonNode (sin reflexión), porque la app va compilada a código nativo.
 public sealed class Motor : IDisposable
 {
-    private static readonly JsonSerializerOptions Opciones = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private readonly Process _proceso;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> _pendientes = new();
     private readonly object _escribir = new();
@@ -66,12 +64,14 @@ public sealed class Motor : IDisposable
         foreach (var t in _pendientes.Values) t.TrySetException(new MotorException("El motor se cerró"));
     }
 
-    public Task<JsonNode?> Llamar(string metodo, object? args = null)
+    public Task<JsonNode?> Llamar(string metodo, JsonObject? args = null)
     {
         var id = Interlocked.Increment(ref _siguiente);
         var tcs = new TaskCompletionSource<JsonNode?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pendientes[id] = tcs;
-        var linea = JsonSerializer.Serialize(new Pedido(id, metodo, args), Opciones);
+        var pedido = new JsonObject { ["id"] = id, ["method"] = metodo };
+        if (args is not null) pedido["args"] = args;
+        var linea = pedido.ToJsonString();
         lock (_escribir)
         {
             _proceso.StandardInput.WriteLine(linea);
@@ -91,11 +91,6 @@ public sealed class Motor : IDisposable
         {
         }
     }
-
-    private sealed record Pedido(
-        [property: JsonPropertyName("id")] long Id,
-        [property: JsonPropertyName("method")] string Method,
-        [property: JsonPropertyName("args")] object? Args);
 }
 
 public sealed class MotorException(string mensaje) : Exception(mensaje);

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- TallyBridge 2.0 para Windows: WinUI 3 sin paquete MSIX, con el Windows App SDK y .NET adentro
-       (no pide instalar nada). El motor va aparte, en tallybridge-motor.exe (core/cmd/motor). -->
+  <!-- TallyBridge 2.0 para Windows: WinUI 3 sin paquete MSIX, con el Windows App SDK adentro y compilada a
+       código nativo (no pide instalar nada). El motor va aparte, en tallybridge-motor.exe (core/cmd/motor). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
@@ -15,14 +15,12 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
-    <!-- Nuestro código va ADENTRO del .exe: el Control inteligente de aplicaciones de Windows 11 bloquea
-         una DLL sin firma junto al .exe (así no arrancaba la primera prueba: TallyBridge.dll, 0x800711C7),
-         pero deja correr el .exe. Las DLL de Microsoft quedan afuera y van firmadas. -->
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
-    <!-- El Windows App SDK pone esto en true: extraería todo (también nuestro código) a una carpeta
-         temporal al arrancar, y esa DLL suelta es la que Windows bloquea. -->
-    <IncludeAllContentForSelfExtract>false</IncludeAllContentForSelfExtract>
+    <!-- Compilada a código nativo (Native AOT): nuestro código queda adentro del .exe y no hay ninguna
+         DLL nuestra. El Control inteligente de aplicaciones de Windows 11 bloquea una DLL sin firma junto
+         al .exe (así no arrancaba la primera prueba: TallyBridge.dll, 0x800711C7) pero deja correr el .exe.
+         Un solo archivo (PublishSingleFile) no sirve: el Windows App SDK exige extraerlo todo a una carpeta
+         temporal y la DLL vuelve a quedar suelta. Las DLL que quedan son de Microsoft y van firmadas. -->
+    <PublishAot>true</PublishAot>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>2.0.0</Version>
