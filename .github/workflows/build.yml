@@ -3,7 +3,9 @@ name: Build TallyBridge
 on:
   push:
     tags:
-      - 'v*'           # Dispara en tags como v1.0.0, v1.1.0
+      # Solo la 1.5.x (Electron). La 2.0 nativa se arma y se publica desde la Mac con
+      # mac/distribuir.sh y mac/publicar.sh (rama v2-nativa): un tag v2.* no debe armar la app Electron.
+      - 'v1.*'
   workflow_dispatch:   # Permite disparar manualmente desde GitHub UI
 
 jobs:

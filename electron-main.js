@@ -5,6 +5,7 @@ const path   = require('path')
 const fs     = require('fs')
 const http   = require('http')
 const https  = require('https')
+const os     = require('os')
 
 // ── Prevent multiple instances ───────────────────────────────
 const gotLock = app.requestSingleInstanceLock()
@@ -79,7 +80,7 @@ function makeTrayIcon() {
 }
 
 // ── Update check ─────────────────────────────────────────────
-// Asks GitHub for the latest release and tells you if there is a newer one.
+// Asks GitHub for the newest release this copy can install and tells you if it is newer.
 // Deliberately NOT an auto-updater: this holds the tally for a live show, and
 // an app that restarts itself mid-broadcast to install something is a hazard.
 // It informs; you choose when.
@@ -92,6 +93,29 @@ function cmpVersions(a, b) {
 
 const DOWNLOAD_PAGE = 'https://tallycomm.com/bridge'
 
+// A release counts only if it has a file for this system: a .dmg on Mac, an .exe on Windows.
+// TallyBridge 2.0 is Mac only and needs macOS 14 (Darwin 23), so Windows and older Macs are
+// not told about it (before 1.5.16 every copy compared against /releases/latest, whatever its
+// system).
+function releaseFitsHere(rel) {
+  if (!rel || rel.draft || rel.prerelease || typeof rel.tag_name !== 'string') return false
+  const ext = process.platform === 'darwin' ? '.dmg' : process.platform === 'win32' ? '.exe' : null
+  const assets = Array.isArray(rel.assets) ? rel.assets : []
+  if (!ext || !assets.some(a => a && typeof a.name === 'string' && a.name.toLowerCase().endsWith(ext))) return false
+  if (process.platform === 'darwin' && cmpVersions(rel.tag_name, '2.0.0') >= 0) {
+    if ((parseInt(os.release(), 10) || 0) < 23) return false
+  }
+  return true
+}
+
+function newestFittingRelease(list) {
+  let best = null
+  for (const rel of Array.isArray(list) ? list : []) {
+    if (releaseFitsHere(rel) && (!best || cmpVersions(rel.tag_name, best) > 0)) best = rel.tag_name
+  }
+  return best
+}
+
 let updateChecked = false
 function checkForUpdates() {
   if (updateChecked || !app.isPackaged) return   // no nagging while developing
@@ -99,7 +123,7 @@ function checkForUpdates() {
 
   const req = https.request({
     host: 'api.github.com',
-    path: `/repos/${REPO}/releases/latest`,
+    path: `/repos/${REPO}/releases?per_page=30`,
     headers: { 'User-Agent': APP_NAME, 'Accept': 'application/vnd.github+json' },
     timeout: 6000
   }, res => {
@@ -108,8 +132,8 @@ function checkForUpdates() {
     res.on('data', d => body += d)
     res.on('end', () => {
       if (res.statusCode !== 200) return
-      let rel; try { rel = JSON.parse(body) } catch (e) { return }
-      const latest = rel && rel.tag_name
+      let list; try { list = JSON.parse(body) } catch (e) { return }
+      const latest = newestFittingRelease(list)
       if (!latest || cmpVersions(latest, app.getVersion()) <= 0) return
 
       // Never interrupt a live connection — the switcher is driving tally right
@@ -122,7 +146,7 @@ function checkForUpdates() {
           type: 'info',
           title: APP_NAME,
           message: `Hay una versión nueva: ${latest}`,
-          detail: `Tenés la v${app.getVersion()}. Podés seguir usando esta y actualizar cuando te quede cómodo.`,
+          detail: `Esta es la v${app.getVersion()}. Puedes seguir usándola y actualizar cuando te convenga.`,
           buttons: ['Ir a la descarga', 'Después'],
           defaultId: 0, cancelId: 1
         }).then(r => {

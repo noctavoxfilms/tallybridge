@@ -2009,7 +2009,7 @@ async function _postTallyNow(partialBody, label, dest) {
   // Add auth header if server requires TALLY_SECRET — empty string means no auth
   if (dest.key) {
     if (!_isByteStringSafe(dest.key)) {
-      log('API Key inválida (contiene caracteres no válidos) — copiá la clave desde SWITCHER API KEY en el dashboard del evento, no otro texto', 'error', 'logBadApiKey')
+      log('API Key inválida (contiene caracteres no válidos) — copia la clave desde SWITCHER API KEY en el dashboard del evento, no otro texto', 'error', 'logBadApiKey')
       sse('tally', { ...body, ok: false, error: 'invalid_api_key_chars' })
       return
     }
@@ -2190,9 +2190,9 @@ app.post('/api/ifb/token', async (req, res) => {
   const room = String(input.room || state.config.ifbRoom || state.config.tallyRoom || '').trim()
   const apiKey = String(input.apiKey || state.config.ifbApiKey || state.config.tallyApiKey || '').trim()
   const baseUrl = String(state.config.tallyUrl || 'https://tallycomm.com').trim().replace(/\/$/, '')
-  if (!room) return res.status(400).json({ error: 'Configurá la sala antes de iniciar el retorno IFB' })
-  if (!apiKey) return res.status(400).json({ error: 'Configurá la API Key del evento antes de iniciar el retorno IFB' })
-  if (!/^https?:\/\//i.test(baseUrl)) return res.status(400).json({ error: 'Configurá una URL válida de TallyComm antes de iniciar el retorno IFB' })
+  if (!room) return res.status(400).json({ error: 'Configura la sala antes de iniciar el retorno IFB' })
+  if (!apiKey) return res.status(400).json({ error: 'Configura la API Key del evento antes de iniciar el retorno IFB' })
+  if (!/^https?:\/\//i.test(baseUrl)) return res.status(400).json({ error: 'Configura una URL válida de TallyComm antes de iniciar el retorno IFB' })
   if (!_isByteStringSafe(apiKey)) return res.status(400).json({ error: 'API Key inválida' })
 
   const timeout = new AbortController()
@@ -2230,9 +2230,9 @@ async function proxyIfbCue(req, res, upstreamPath) {
   const room = String(input.room || state.config.ifbRoom || state.config.tallyRoom || '').trim()
   const apiKey = String(input.apiKey || state.config.ifbApiKey || state.config.tallyApiKey || '').trim()
   const baseUrl = String(state.config.tallyUrl || 'https://tallycomm.com').trim().replace(/\/$/, '')
-  if (!room) return res.status(400).json({ error: 'Configurá la sala antes de usar cue IFB' })
-  if (!apiKey || !_isByteStringSafe(apiKey)) return res.status(400).json({ error: 'Configurá una API Key válida antes de usar cue IFB' })
-  if (!/^https?:\/\//i.test(baseUrl)) return res.status(400).json({ error: 'Configurá una URL válida de TallyComm antes de usar cue IFB' })
+  if (!room) return res.status(400).json({ error: 'Configura la sala antes de usar cue IFB' })
+  if (!apiKey || !_isByteStringSafe(apiKey)) return res.status(400).json({ error: 'Configura una API Key válida antes de usar cue IFB' })
+  if (!/^https?:\/\//i.test(baseUrl)) return res.status(400).json({ error: 'Configura una URL válida de TallyComm antes de usar cue IFB' })
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), 8000)
   try {
