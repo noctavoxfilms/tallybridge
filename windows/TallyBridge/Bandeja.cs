@@ -124,7 +124,7 @@ internal sealed unsafe class Bandeja : IDisposable
             {
                 if (msg == MensajeIcono)
                 {
-                    var evento = Nativo.Bajo(lParam);
+                    var evento = (uint)Nativo.Bajo(lParam);
                     if (evento is Nativo.NIN_SELECT or Nativo.NIN_KEYSELECT or Nativo.WM_CONTEXTMENU)
                     {
                         // Con la versión 4, wParam trae dónde se hizo clic.

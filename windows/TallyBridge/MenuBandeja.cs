@@ -197,7 +197,7 @@ internal sealed class MenuBandeja
                 _ => (TB.Bg, TB.Hex(0x4A4A4A)),
             };
             var celda = new Border { Background = TB.P(fondo) };
-            var numero = TB.TextoTitulo(cam.ToString(), 22, Peso.Black, letra);
+            var numero = TB.TextoTitulo(cam.ToString(), 22, TB.Peso.Black, letra);
             numero.HorizontalAlignment = HorizontalAlignment.Center;
             numero.VerticalAlignment = VerticalAlignment.Center;
             celda.Child = numero;
