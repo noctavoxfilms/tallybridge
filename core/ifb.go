@@ -42,6 +42,8 @@ type IFBLease struct {
 	OK       bool   `json:"ok"`
 	Active   bool   `json:"active"`
 	Identity string `json:"identity,omitempty"`
+	// Paused: el evento está en pausa (D-18, Javier 18 dic 2026). El retorno sigue; el Cue no.
+	Paused bool `json:"paused,omitempty"`
 	IFBError
 }
 
@@ -185,9 +187,11 @@ func parseLease(b []byte) IFBLease {
 	var d struct {
 		Active   any `json:"active"`
 		Identity any `json:"identity"`
+		Paused   any `json:"paused"`
 	}
 	_ = json.Unmarshal(b, &d)
 	l := IFBLease{OK: true}
+	l.Paused, _ = d.Paused.(bool)
 	if a, _ := d.Active.(bool); a {
 		if id, ok := d.Identity.(string); ok && id != "" {
 			l.Active, l.Identity = true, id

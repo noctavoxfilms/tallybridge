@@ -9,16 +9,36 @@ struct MainView: View {
     private var lang: Lang { .shared }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 1) {
-                TallyColumn()
-                    .frame(minWidth: 540, maxWidth: .infinity, maxHeight: .infinity)
-                IFBColumn()
-                    .frame(width: 400)
-                    .frame(maxHeight: .infinity)
+        GeometryReader { g in
+            if g.size.width >= TB.wideLayout {
+                VStack(spacing: 0) {
+                    HStack(spacing: 1) {
+                        TallyColumn()
+                            .frame(minWidth: 540, maxWidth: .infinity, maxHeight: .infinity)
+                        IFBColumn()
+                            .frame(width: 400)
+                            .frame(maxHeight: .infinity)
+                    }
+                    .background(TB.s2)
+                    ActivityBar()
+                }
+            } else {
+                // Angosta: las franjas de las dos rutas quedan fijas arriba (una caída del IFB no se esconde
+                // debajo del desplazamiento) y las rutas, una debajo de la otra.
+                VStack(spacing: 0) {
+                    TallyColumn().stripes
+                    IFBColumn().stripe
+                    ScrollView {
+                        VStack(spacing: 1) {
+                            TallyColumn()
+                            IFBColumn()
+                        }
+                        .background(TB.s2)
+                    }
+                    ActivityBar(entries: 1)
+                }
+                .environment(\.tbCompact, true)
             }
-            .background(TB.s2)
-            ActivityBar()
         }
         .background(TB.bg)
         .modifier(MainToolbar())
@@ -103,10 +123,12 @@ struct EventButton: View {
 // MARK: Actividad
 
 struct ActivityBar: View {
+    /// Cuántas líneas del registro entran (una en la ventana angosta).
+    var entries = 2
     private var bridge: Bridge { .shared }
     var body: some View {
         HStack(spacing: 10) {
-            ForEach(bridge.log.suffix(2).reversed()) { l in
+            ForEach(bridge.log.suffix(entries).reversed()) { l in
                 Text(clockFormatter.string(from: l.date)).monospacedDigit().foregroundStyle(TB.txt2)
                 Text(logText(l)).lineLimit(1).foregroundStyle(color(l.type)).padding(.trailing, 18)
             }

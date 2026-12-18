@@ -5,19 +5,25 @@ import SwiftUI
 
 struct TallyColumn: View {
     private var bridge: Bridge { .shared }
+    @Environment(\.tbCompact) private var compact
 
     var body: some View {
         VStack(spacing: 0) {
-            stripes
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if bridge.operating { OperatingTally() } else { SetupTally() }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
+            // En la ventana angosta las franjas y el desplazamiento los pone MainView.
+            if compact { content } else {
+                stripes
+                ScrollView { content }
             }
         }
         .background(TB.bg)
+    }
+
+    var content: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if bridge.operating { OperatingTally() } else { SetupTally() }
+        }
+        .padding(.horizontal, compact ? 18 : 24)
+        .padding(.vertical, compact ? 16 : 20)
     }
 
     @ViewBuilder var stripes: some View {
@@ -89,6 +95,7 @@ struct OperatingTally: View {
 struct CameraStrip: View {
     var dim = false
     private var bridge: Bridge { .shared }
+    @Environment(\.tbCompact) private var compact
 
     var body: some View {
         HStack(spacing: 1) {
@@ -112,7 +119,7 @@ struct CameraStrip: View {
         case .none: (TB.bg, Color(hex: 0x4A4A4A))
         }
         return VStack(spacing: 8) {
-            Text("\(cam)").font(TB.title(88)).foregroundStyle(num).minimumScaleFactor(0.5)
+            Text("\(cam)").font(TB.title(compact ? 60 : 88)).foregroundStyle(num).minimumScaleFactor(0.5)
             switch look {
             case .pgm: Light(text: t("ui.onAir"), bg: TB.red, fg: .white, size: 13)
             case .pvw: Light(text: "PREVIEW", bg: TB.yellow, fg: Color(hex: 0x111111), size: 13)
@@ -123,13 +130,14 @@ struct CameraStrip: View {
                 .lineLimit(1).frame(height: 17)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 200)
+        .frame(height: compact ? 140 : 200)
         .background(bg)
     }
 }
 
 struct InputsList: View {
     private var bridge: Bridge { .shared }
+    @Environment(\.tbCompact) private var compact
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -144,6 +152,9 @@ struct InputsList: View {
                 .fixedSize(horizontal: false, vertical: true)
             if bridge.scenes.isEmpty {
                 Text(t("ui.waitingSwitcher")).font(.system(size: 14)).foregroundStyle(TB.txt2).padding(.vertical, 12)
+            } else if compact {
+                // MAPU-03: una sola columna en la ventana angosta, como la 1.5 bajo 900 px.
+                column(bridge.scenes, from: 0)
             } else {
                 let half = (bridge.scenes.count + 1) / 2
                 HStack(alignment: .top, spacing: 32) {

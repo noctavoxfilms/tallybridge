@@ -5,7 +5,7 @@ package sim
 // servidor LiveKit local (`livekit-server --dev`: clave devkey, secreto secret). Así se prueba la ruta
 // completa sin tocar el LiveKit de producción.
 //
-// Para las pruebas: `POST /sim/ifb` cambia el evento ({"started":true,"talent":[…],"lease":"…"}) y
+// Para las pruebas: `POST /sim/ifb` cambia el evento ({"started":true,"paused":false,"talent":[…],"lease":"…"}) y
 // `GET /sim/ifb/token?room=&identity=&publish=1&subscribe=1` da un token para un Talent o un Director de prueba.
 
 import (
@@ -26,6 +26,7 @@ type IFB struct {
 
 	mu      sync.Mutex
 	started bool
+	paused  bool // D-18: el evento en pausa (el retorno sigue; el Cue no)
 	talent  []string
 	lease   string
 	Calls   map[string]int
@@ -84,6 +85,9 @@ func (f *IFB) check(w http.ResponseWriter, r *http.Request, name string) (string
 }
 
 func (f *IFB) leaseView() map[string]any {
+	if f.started && f.paused {
+		return map[string]any{"active": false, "paused": true}
+	}
 	if f.lease == "" || !f.started {
 		return map[string]any{"active": false}
 	}
@@ -130,6 +134,7 @@ func (f *IFB) cueState(w http.ResponseWriter, r *http.Request) {
 func (f *IFB) control(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Started *bool     `json:"started"`
+		Paused  *bool     `json:"paused"`
 		Talent  *[]string `json:"talent"`
 		Lease   *string   `json:"lease"`
 	}
@@ -139,13 +144,16 @@ func (f *IFB) control(w http.ResponseWriter, r *http.Request) {
 	if b.Started != nil {
 		f.started = *b.Started
 	}
+	if b.Paused != nil {
+		f.paused = *b.Paused
+	}
 	if b.Talent != nil {
 		f.talent = *b.Talent
 	}
 	if b.Lease != nil {
 		f.lease = *b.Lease
 	}
-	reply(w, 200, map[string]any{"started": f.started, "talent": f.talent, "lease": f.lease, "calls": f.Calls})
+	reply(w, 200, map[string]any{"started": f.started, "paused": f.paused, "talent": f.talent, "lease": f.lease, "calls": f.Calls})
 }
 
 func (f *IFB) testToken(w http.ResponseWriter, r *http.Request) {

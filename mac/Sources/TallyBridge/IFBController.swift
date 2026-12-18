@@ -43,7 +43,7 @@ final class IFBController {
     /// IFBST-28 a IFBST-30 y CUE-06: conectando a la sala del Cue, sondeo fallido, en espera, Director
     /// eligido pero su pista todavía no llega, conectado, hablando.
     enum CueStatus: Equatable {
-        case off, connecting, unavailable, standby, directorConnecting(String), connected(String), speaking(String)
+        case off, connecting, unavailable, paused, standby, directorConnecting(String), connected(String), speaking(String)
     }
 
     private(set) var phase: Phase = .off
@@ -361,12 +361,14 @@ final class IFBController {
         g.program.reset()
         restartCapture()
 
-        // 5. Publicar (IFB-27, IFB-28): Opus 48 kbps, mono, como la 1.5.
+        // 5. Publicar (IFB-27, IFB-28): Opus 48 kbps, mono, con RED como la 1.5. Sin DTX (D-13, Javier
+        // 18 dic 2026): con DTX Opus deja de mandar sonido en los pasajes muy suaves del programa (música
+        // baja, aplausos lejanos) y el Talent oye ruido de confort.
         do {
             let track = await LocalAudioTrack.createTrack(name: grant.trackName, options: .noProcessing)
             publication = try await r.localParticipant.publish(
                 audioTrack: track,
-                options: AudioPublishOptions(name: grant.trackName, encoding: AudioEncoding(maxBitrate: 48000), dtx: true, red: true))
+                options: AudioPublishOptions(name: grant.trackName, encoding: AudioEncoding(maxBitrate: 48000), dtx: false, red: true))
         } catch {
             return retryLater(t("ifbErrLiveKit", ["detail": error.localizedDescription]), gen)
         }
@@ -621,6 +623,7 @@ final class IFBController {
         let new: CueStatus
         if let err = link.leaseError { new = .unavailable; logCueUnavailable(err) }
         else if !link.connected { new = .connecting }
+        else if link.eventPaused { new = .paused }
         else if let d = link.director {
             let name = IFBNames.display(d, suffix: IFBNames.directorSuffix)
             new = link.mixed ? (levels.cueVoice ? .speaking(name) : .connected(name)) : .directorConnecting(name)
@@ -630,6 +633,9 @@ final class IFBController {
             Bridge.shared.addLocal("logIfbCueBack", [:], "success")
         }
         if new != cueStatus {
+            // D-18: la pausa y la vuelta quedan en el registro (el programa nunca se corta).
+            if new == .paused { Bridge.shared.addLocal("logIfbEventPaused", [:], "warn") }
+            else if cueStatus == .paused, link.connected { Bridge.shared.addLocal("logIfbEventResumed", [:], "success") }
             if case .directorConnecting(let n) = new, cueStatus == .standby {
                 Bridge.shared.addLocal("logIfbCueDirector", ["name": n], "info")
             } else if case .connected(let n) = new, cueStatus == .standby {

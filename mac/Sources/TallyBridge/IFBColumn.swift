@@ -8,26 +8,23 @@ import SwiftUI
 
 struct IFBColumn: View {
     @Bindable private var ifb = IFBController.shared
+    @Environment(\.tbCompact) private var compact
 
     var body: some View {
         VStack(spacing: 0) {
-            stripe
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                if !ifb.running {
-                    Text(t("ui.ifbIntro")).font(.system(size: 15)).foregroundStyle(Color(hex: 0xDDDDDD))
-                        .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            if compact {
+                // Ventana angosta: la franja y el desplazamiento los pone MainView.
+                content
+            } else {
+                stripe
+                // Ventana baja: si no entra, la columna se desplaza; si entra, los botones quedan abajo.
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView { content }
                 }
-                picker
-                meters
-                if ifb.publishing { listenersList } else if !ifb.running { offFooter }
-                Spacer(minLength: 0)
-                buttons
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: compact ? nil : .infinity, alignment: .topLeading)
         .background(TB.bg)
         .onAppear { ifb.setMeterVisible(true) }
         .onDisappear { ifb.setMeterVisible(false) }
@@ -64,6 +61,23 @@ struct IFBColumn: View {
         case nil:
             EmptyView()
         }
+    }
+
+    var content: some View {
+        VStack(alignment: .leading, spacing: compact ? 16 : 18) {
+            header
+            if !ifb.running {
+                Text(t("ui.ifbIntro")).font(.system(size: 15)).foregroundStyle(Color(hex: 0xDDDDDD))
+                    .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            }
+            picker
+            meters
+            if ifb.publishing { listenersList } else if !ifb.running { offFooter }
+            Spacer(minLength: 0)
+            buttons
+        }
+        .padding(.horizontal, compact ? 18 : 24)
+        .padding(.vertical, compact ? 16 : 20)
     }
 
     static let micSettings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
@@ -188,6 +202,8 @@ struct IFBColumn: View {
                     Text(t("ui.ifbCueDirectorConnecting", ["name": n])).foregroundStyle(TB.txt2)
                 case .standby:
                     Text(t("ui.ifbCueStandby")).foregroundStyle(TB.txt2)
+                case .paused:
+                    Text(t("ui.ifbCuePaused")).foregroundStyle(.white).fontWeight(.semibold)
                 case .connecting:
                     Text(t("ui.ifbCueConnecting")).foregroundStyle(TB.txt2)
                 case .unavailable:

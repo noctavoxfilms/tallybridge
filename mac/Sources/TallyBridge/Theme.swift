@@ -6,7 +6,20 @@ import AppKit
 import CoreText
 import SwiftUI
 
+/// Ventana angosta (MainView): las dos rutas van una debajo de la otra, con un solo desplazamiento, y cada
+/// una se arma más compacta (UI-13, MAPU-03; Javier, 18 dic 2026: la 2.0 también tiene que servir en una
+/// ventana chica, p. ej. al costado de OBS o vMix).
+private struct CompactKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var tbCompact: Bool {
+        get { self[CompactKey.self] }
+        set { self[CompactKey.self] = newValue }
+    }
+}
+
 enum TB {
+    /// Desde este ancho las dos rutas van lado a lado (540 el tally + 400 el IFB + márgenes).
+    static let wideLayout: CGFloat = 960
     static let bg = Color(hex: 0x111111)
     static let s1 = Color(hex: 0x1E1E1E)
     static let s2 = Color(hex: 0x2A2A2A)

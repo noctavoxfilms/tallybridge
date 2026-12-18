@@ -12,6 +12,8 @@ final class CueLink {
     private(set) var mixed = false
     /// CUE-06: el último sondeo del lease falló (con el motivo, traducido). Nil si respondió bien.
     private(set) var leaseError: String?
+    /// D-18 (Javier, 18 dic 2026): el evento está en pausa. El retorno sigue y el servidor no da el Cue.
+    private(set) var eventPaused = false
 
     private let mixer: IFBMixer
     private let renderer: CueRenderer
@@ -43,6 +45,7 @@ final class CueLink {
         director = nil
         connected = false
         leaseError = nil
+        eventPaused = false
         let r = room
         room = nil; events = nil
         if let r { Task { await r.disconnect() } }
@@ -86,6 +89,7 @@ final class CueLink {
         guard g == gen, running else { await r.disconnect(); return }
         connected = true
         leaseError = nil
+        eventPaused = Self.paused(d["lease"])
         apply(Self.leaseIdentity(d["lease"]))
         // CUE-05 y D-04: sondeo cada segundo, de a un pedido por vez.
         while running, g == gen, !Task.isCancelled {
@@ -95,6 +99,7 @@ final class CueLink {
             guard running, g == gen else { return }
             if let l = l as? [String: Any], l["ok"] as? Bool == true {
                 leaseError = nil
+                eventPaused = Self.paused(l)
                 apply(Self.leaseIdentity(l))
             } else {
                 // CUE-06: sin lease conocido, el programa vuelve sin duck, y la línea dice «no disponible».
@@ -111,6 +116,8 @@ final class CueLink {
         if p["detail"] == nil { p["detail"] = d["detail"] ?? "" }
         return t(key, p)
     }
+
+    private static func paused(_ v: Any?) -> Bool { (v as? [String: Any])?["paused"] as? Bool == true }
 
     private static func leaseIdentity(_ v: Any?) -> String? {
         guard let l = v as? [String: Any], l["active"] as? Bool == true, let id = l["identity"] as? String, !id.isEmpty else { return nil }

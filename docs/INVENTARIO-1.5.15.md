@@ -45,6 +45,22 @@ automática cada 30 s. Cada línea tocada lleva la nota «Ronda del 17 dic 2026 
 - Sin probar todavía: las ayudas de cada marca en pantalla, el micrófono denegado (habría que tocar los permisos de
   macOS), VoiceOver y los switchers reales que no son la Osee.
 
+### Decisiones y arreglos del 18 dic 2026
+
+Javier decidió lo que quedaba pendiente. Cada línea tocada lleva la nota «Ronda del 18 dic 2026», «Aprobado por Javier
+(18 dic 2026)» o «Decidida por Javier (18 dic 2026)».
+
+- **Aprobado tal cual:** sin la prueba aislada de captura (SPK-01, IFBU-07), el limitador igual al de la 1.5 (D-15) y el
+  nombre de la Osee sin la posición («IN5», OSE-12).
+- **D-13:** el programa se publica sin DTX (con RED).
+- **D-18:** la pausa del evento se ve en la columna del IFB («evento en pausa») y queda en el registro. Necesita el cambio
+  de index.js (`paused` en `cue-state` y `cue-bridge-token`), que todavía no está en el servidor.
+- **Ventana chica (UI-13, MAPU-03, B-07):** Javier no aprobó el mínimo de 980 × 640. Ahora el mínimo es 600 × 460: bajo
+  960 px las rutas se apilan, con las franjas de falla fijas arriba.
+- **Actualizaciones (ELE-14):** Sparkle, con llave nueva guardada en el disco cifrado de llaves. Nunca instala sola y no
+  busca en segundo plano con un switcher o el IFB en uso.
+- **B-18:** cerrada sin cambios; el servidor ya corta la sala a 64.
+
 ## Cómo se usa
 
 - Cada función tiene un ID (`OSE-12`, `SWU-03`, `CUE-07`) para citarla: «falta OSE-12».

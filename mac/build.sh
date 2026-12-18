@@ -5,6 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./version.env
+# Actualizaciones (Updates.swift): el feed y la clave pública EdDSA con que se firman las versiones.
+# La privada está en el Llavero de la Mac de Javier (cuenta «tallybridge», creada el 18 dic 2026) y en
+# el disco cifrado de llaves (~/.claude/respaldo/llaves-firma.sh, carpeta tallybridge/).
+FEED="https://tallycomm.com/updates/tallybridge/appcast.xml"
+SPARKLE_PUBLICA="thT+sOz1CnbVZ9Z0qvWe5UMnRXziwUasqD+HXB59KTk="
 ../core/build-lib.sh
 # La cabecera del motor vive en core/capi; la app usa una copia.
 cmp -s ../core/capi/tallybridge.h Sources/CTallyBridge/include/tallybridge.h ||
@@ -29,6 +34,9 @@ for FW in LiveKitWebRTC RustLiveKitFFI; do
   rm -rf "$APP/Contents/Frameworks/$FW.framework/Headers" "$APP/Contents/Frameworks/$FW.framework/Modules" \
     "$APP/Contents/Frameworks/$FW.framework/Versions/"*/Headers "$APP/Contents/Frameworks/$FW.framework/Versions/"*/Modules
 done
+# Sparkle (actualizaciones): sin los servicios XPC, que solo usan las apps con sandbox.
+ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/TallyBridge" 2>/dev/null || true
 # Mismo identificador que la 1.5 (PKG-01): así hereda los permisos de Red local y micrófono.
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -43,6 +51,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>
+  <key>SUFeedURL</key><string>$FEED</string>
+  <key>SUPublicEDKey</key><string>$SPARKLE_PUBLICA</string>
+  <!-- Busca al abrir y cada 4 h (no en medio de un show: Updates.swift), sin la pregunta inicial de
+       Sparkle. Nunca baja ni instala sola: pregunta (ELE-14, como el aviso de la 1.5). -->
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>14400</integer>
+  <key>SUAllowsAutomaticUpdates</key><false/>
   <key>NSHumanReadableCopyright</key><string>Copyright © 2025 Noctavox</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
@@ -75,6 +90,10 @@ fi
 ID=$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development/ {print $2; exit}')
 # Primero los frameworks, después la app. El permiso de micrófono (audio-input) hace falta con el
 # «hardened runtime» de la notarización; acá no estorba.
+# Sparkle se firma de adentro hacia afuera (su Autoupdate y su Updater.app primero).
+for f in Versions/B/Autoupdate Versions/B/Updater.app; do
+  codesign --force --sign "${ID:--}" "$APP/Contents/Frameworks/Sparkle.framework/$f"
+done
 for FW in "$APP"/Contents/Frameworks/*.framework; do codesign --force --sign "${ID:--}" "$FW"; done
 codesign --force --sign "${ID:--}" --entitlements TallyBridge.entitlements "$APP"
 echo "$APP: $(lipo -archs "$APP/Contents/MacOS/TallyBridge")"

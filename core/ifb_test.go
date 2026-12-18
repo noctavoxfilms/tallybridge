@@ -256,6 +256,22 @@ func TestIFBCue(t *testing.T) {
 			t.Errorf("%s: %+v", body, l)
 		}
 	}
+	// D-18: el evento en pausa (el servidor lo dice desde el 18 dic 2026; antes era solo active:false).
+	for body, want := range map[string]bool{
+		`{"active":false,"paused":true}`: true,
+		`{"active":false}`:               false,
+		`{"active":false,"paused":"sí"}`: false,
+	} {
+		f.on("/api/ifb/cue-state", 200, body)
+		if l := e.IFBCueLease(); !l.OK || l.Active || l.Paused != want {
+			t.Errorf("%s: %+v", body, l)
+		}
+	}
+	f.on("/api/ifb/cue-bridge-token", 200, `{"token":"`+goodToken+`","livekitUrl":"wss://lk","room":"PRUEBA-ifb-cue",`+
+		`"identity":"tallybridge-ifb-cue","trackName":"ifb-director-cue","cue":{"active":false,"paused":true}}`)
+	if g := e.IFBCueGrant(); !g.OK || g.Lease == nil || !g.Lease.Paused {
+		t.Errorf("token en pausa: %+v lease %+v", g, g.Lease)
+	}
 	f.on("/api/ifb/cue-state", 401, `{"error":"Unauthorized"}`)
 	if l := e.IFBCueLease(); l.OK || l.Key != "ifbErrUnauthorized" {
 		t.Errorf("401: %+v", l)

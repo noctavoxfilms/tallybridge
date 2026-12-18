@@ -14,6 +14,8 @@ let package = Package(
     dependencies: [
         // IFB: el retorno Program-Minus y el Cue del Director (SDK oficial de LiveKit).
         .package(url: "https://github.com/livekit/client-sdk-swift", exact: "2.21.0"),
+        // Actualizaciones (Updates.swift), la misma versión que el Media Router.
+        .package(url: "https://github.com/sparkle-project/Sparkle", .upToNextMinor(from: "2.10.1")),
     ],
     targets: [
         .target(
@@ -28,7 +30,8 @@ let package = Package(
             ]),
         .executableTarget(
             name: "TallyBridge",
-            dependencies: ["CTallyBridge", "IFBDSP", .product(name: "LiveKit", package: "client-sdk-swift")],
+            dependencies: ["CTallyBridge", "IFBDSP", .product(name: "LiveKit", package: "client-sdk-swift"),
+                           .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/TallyBridge",
             swiftSettings: [.swiftLanguageMode(.v5)]),
         // El audio del IFB (duck, Cue, limitador, medidores), sin LiveKit: se prueba solo.

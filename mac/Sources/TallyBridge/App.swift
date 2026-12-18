@@ -15,18 +15,27 @@ struct TallyBridgeApp: App {
         Bridge.shared.start(version: v)
         // El IFB arranca solo al empezar el evento aunque la ventana no se haya abierto todavía.
         _ = IFBController.shared
+        // Sparkle busca al abrir y cada 4 h, nunca en medio de un show (Updates.swift).
+        _ = Updates.shared
     }
 
     var body: some Scene {
         Window("TallyBridge", id: "main") {
             MainView()
-                .frame(minWidth: 980, minHeight: 640)
+                // UI-13 (Javier, 18 dic 2026): también sirve chica; bajo 960 de ancho las rutas se apilan.
+                .frame(minWidth: 600, minHeight: 460)
                 .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1200, height: 760)
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                if Updates.shared.available {
+                    Button(t("ui.updatesCheck")) { Updates.shared.check() }
+                        .disabled(!Updates.shared.canCheck)
+                }
+            }
             CommandGroup(after: .appSettings) {
                 Button(t("ui.eventMenu")) { Bridge.shared.showEvent = true }
                     .keyboardShortcut("e")
@@ -65,11 +74,16 @@ struct TallyBridgeApp: App {
 ///   Se llama desde el run loop (`perform(_:afterDelay:)`), fuera de la cola.
 @MainActor enum AppQuit {
     static func now() {
+        closeSheets()
+        NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.3)
+    }
+
+    /// También antes de que Sparkle cierre la app para instalar una versión nueva.
+    static func closeSheets() {
         let b = Bridge.shared, ifb = IFBController.shared
         b.showEvent = false; b.showLog = false; b.setupBrand = nil
         ifb.showGuide = false; ifb.showInputs = false
         for w in NSApp.windows { if let sheet = w.attachedSheet { w.endSheet(sheet) } }
-        NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.3)
     }
 }
 
@@ -129,6 +143,7 @@ struct SettingsView: View {
             LabeledContent(t("ui.configFile")) {
                 Text("~/.tallybridge/tallybridge-config.json").font(TB.mono(12)).textSelection(.enabled)
             }
+            UpdatesSection()
         }
         .formStyle(.grouped)
         .frame(width: 460)
