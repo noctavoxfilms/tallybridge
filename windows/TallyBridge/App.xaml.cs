@@ -5,6 +5,8 @@ namespace TallyBridge;
 public partial class App : Application
 {
     private Window? _window;
+    // Una sola copia de la app (ELE-01): con dos, las dos mandarían el tally de la misma switcher.
+    private static Mutex? _unica;
 
     public App()
     {
@@ -14,6 +16,17 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        _unica = new Mutex(true, @"Local\TallyBridge-2", out var primera);
+        if (!primera)
+        {
+            // Ya hay una abierta (puede estar en la bandeja): se la trae al frente y esta se cierra. Le
+            // pasamos el permiso de ponerse al frente, que tiene la copia que abrió la persona.
+            Prueba.Anotar("ya había una copia abierta: se muestra esa");
+            Nativo.AllowSetForegroundWindow(Nativo.ASFW_ANY);
+            Nativo.PostMessage(Nativo.HWND_BROADCAST, Bandeja.MensajeMostrar, 0, 0);
+            Exit();
+            return;
+        }
         _window = new MainWindow();
         _window.Activate();
     }

@@ -1065,7 +1065,8 @@ func (e *Engine) Discover(brands []string) (DiscoverResult, error) {
 	if err != nil {
 		return r, err
 	}
-	if r.Blocked {
+	// El permiso de Red local es de macOS: en Windows no se anota ese aviso.
+	if r.Blocked && runtime.GOOS == "darwin" {
 		e.log("macOS no deja que TallyBridge use la red local", "error", "logLocalNetworkBlocked", nil)
 	} else {
 		nets := strings.Join(r.Networks, ", ")

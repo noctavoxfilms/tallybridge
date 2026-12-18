@@ -21,6 +21,8 @@
          Un solo archivo (PublishSingleFile) no sirve: el Windows App SDK exige extraerlo todo a una carpeta
          temporal y la DLL vuelve a quedar suelta. Las DLL que quedan son de Microsoft y van firmadas. -->
     <PublishAot>true</PublishAot>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets\TallyBridge.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>2.0.0</Version>
@@ -28,6 +30,11 @@
     <Company>Noctavox</Company>
   </PropertyGroup>
   <!-- Los logos de las marcas (los mismos de la 1.5 y de la Mac) y las letras de TallyComm (licencia OFL). -->
+  <!-- El ícono de la app y los de la bandeja (windows/iconos/generar.py). -->
+  <ItemGroup>
+    <None Remove="Assets\*.ico" />
+    <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\assets\brand\*.png" Link="Assets\brand\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\mac\fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

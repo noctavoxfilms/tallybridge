@@ -24,6 +24,10 @@ public sealed partial class MainWindow : Window
     private Motor? _motor;
     private bool _listo;
     private bool _compacta;
+    private readonly nint _hwnd;
+    private Bandeja? _bandeja;
+    private readonly MenuBandeja _menu;
+    private bool _saliendo;
 
     private readonly Grid _arrastre = new() { Background = TB.P(Colors.Transparent) };
     private readonly ColumnDefinition _margenBotones = new() { Width = new GridLength(140) };
@@ -34,9 +38,6 @@ public sealed partial class MainWindow : Window
     private string _firmaEvento = "\u0000";
     private string _firmaActividad = "\u0000";
 
-    [DllImport("user32.dll")]
-    private static extern uint GetDpiForWindow(nint hwnd);
-
     public MainWindow()
     {
         InitializeComponent();
@@ -45,15 +46,35 @@ public sealed partial class MainWindow : Window
         _p = new Puente(DispatcherQueue);
         _ventanas = new Ventanas(_p, Raiz);
         _tally = new VistaTally(_p, _ventanas);
+        _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Armar();
         PrepararVentana();
+        _menu = new MenuBandeja(_p, Mostrar, () =>
+        {
+            Mostrar();
+            _ventanas.Ajustes();
+        }, Salir);
+        // Los mensajes del ícono llegan en medio del bucle de Windows: lo que hacen va a la cola de la ventana.
+        _bandeja = new Bandeja(_hwnd,
+            (x, y) => DispatcherQueue.TryEnqueue(() => _menu.Abrir(x, y, _bandeja?.Lugar())),
+            () => DispatcherQueue.TryEnqueue(Mostrar));
         _p.Cambio += Actualizar;
         Idioma.Cambio += Rearmar;
         Raiz.SizeChanged += (_, e) => AlCambiarTamano(e.NewSize.Width);
+        AppWindow.Closing += (_, e) =>
+        {
+            if (_saliendo) return;
+            // Cerrar la ventana no corta nada (ELE-10, como en la Mac): el tally sigue y la app queda en la
+            // bandeja. Para salir: «Salir de TallyBridge» en el menú del ícono.
+            e.Cancel = true;
+            Ocultar();
+        };
         Closed += (_, _) =>
         {
             Prueba.Anotar("ventana cerrada");
-            // Al cerrar se apagan las cámaras que encendió TallyBridge: el motor lo hace al salir.
+            _bandeja?.Dispose();
+            _bandeja = null;
+            // Al salir se apagan las cámaras que encendió TallyBridge: el motor lo hace al cerrarse (ELE-13).
             _motor?.Dispose();
         };
         _ = Empezar();
@@ -64,6 +85,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(_arrastre);
         AppWindow.Title = "TallyBridge";
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "TallyBridge.ico"));
         var tb = AppWindow.TitleBar;
         tb.PreferredHeightOption = TitleBarHeightOption.Tall;
         tb.ButtonBackgroundColor = Colors.Transparent;
@@ -76,7 +98,7 @@ public sealed partial class MainWindow : Window
         tb.ButtonPressedForegroundColor = Colors.White;
 
         // 1200 × 760 como en la Mac, sin pasarse de la pantalla; también sirve chica (600 × 460).
-        var escala = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        var escala = Nativo.GetDpiForWindow(_hwnd) / 96.0;
         if (escala <= 0) escala = 1;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var ancho = Math.Min((int)(1200 * escala), (int)(area.Width * 0.94));
@@ -199,6 +221,70 @@ public sealed partial class MainWindow : Window
         _tally.Actualizar();
         ActualizarEvento();
         ActualizarActividad();
+        ActualizarBandeja();
+    }
+
+    // MARK: Bandeja
+
+    /// El color del ícono y su texto de ayuda: estado de la switcher, lo que está al aire y la sala.
+    private void ActualizarBandeja()
+    {
+        var estado = _p.Operando && !_p.Conectada ? EstadoBandeja.Falla
+            : _p.Conectada && _p.CamsPgm.Count > 0 ? EstadoBandeja.Aire
+            : _p.Conectada ? EstadoBandeja.Conectada
+            : EstadoBandeja.Libre;
+        var lineas = new List<string>
+        {
+            "TallyBridge",
+            estado switch
+            {
+                EstadoBandeja.Falla => L.T("ui.reconnecting"),
+                EstadoBandeja.Libre => L.T("ui.noSwitcher"),
+                _ => L.T("ui.connectedShort") + ": " + _p.NombreEquipo,
+            },
+        };
+        if (estado == EstadoBandeja.Aire) lineas.Add(L.T("ui.onAir") + ": " + string.Join(", ", _p.CamsPgm.Select(c => "CAM " + c)));
+        lineas.Add(_p.Sala.Length > 0 ? L.T("ui.room") + " " + _p.Sala : L.T("ui.noEvent"));
+        _bandeja?.Actualizar(estado, string.Join("\n", lineas));
+    }
+
+    /// Oculta la ventana; la app sigue en la bandeja. La primera vez lo avisa.
+    private void Ocultar()
+    {
+        AppWindow.Hide();
+        Prueba.Anotar("ventana oculta en la bandeja");
+        if (Ajustes.Leer("avisoBandeja") != "1" && Listo)
+        {
+            _bandeja?.Avisar(L.T("ui.trayRunningTitle"), L.T("ui.trayRunning"));
+            Ajustes.Guardar("avisoBandeja", "1");
+        }
+    }
+
+    /// Muestra la ventana y la trae al frente (desde la bandeja o al abrir otra copia de la app).
+    private void Mostrar()
+    {
+        if (_saliendo) return;
+        if (AppWindow.Presenter is OverlappedPresenter op && op.State == OverlappedPresenterState.Minimized) op.Restore();
+        AppWindow.Show();
+        Activate();
+        Nativo.SetForegroundWindow(_hwnd);
+        Prueba.Anotar("ventana al frente");
+    }
+
+    /// «Salir de TallyBridge»: el motor apaga las cámaras que encendió (ELE-13) y la app se cierra.
+    private void Salir()
+    {
+        if (_saliendo) return;
+        _saliendo = true;
+        Prueba.Anotar("salir");
+        _menu.Destruir();
+        _bandeja?.Dispose();
+        _bandeja = null;
+        AppWindow.Hide();
+        _motor?.Dispose();
+        _motor = null;
+        Close();
+        Application.Current.Exit();
     }
 
     private void Rearmar()
@@ -212,6 +298,7 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(_botonAjustes, L.T("ui.settings"));
         ActualizarEvento();
         ActualizarActividad();
+        ActualizarBandeja();
     }
 
     private void AlCambiarTamano(double ancho)

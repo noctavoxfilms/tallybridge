@@ -3,6 +3,7 @@
 #   clic:<nombre>            aprieta el botón con ese nombre (el que se ve o el de accesibilidad)
 #   elegir:<nombre>=<opción> elige una opción de un menú desplegable
 #   tamano:<ancho>x<alto>    cambia el tamaño de la ventana (en píxeles de pantalla)
+#   menu                     abre el menú del ícono de la bandeja
 # Nunca se usa para escribir claves: esas las escribe Javier.
 $ProgressPreference = 'SilentlyContinue'
 $accion = '__ACCION__'
@@ -11,7 +12,7 @@ param([string]$Accion)
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
 $salida = "$env:TEMP\tb-ui.txt"
-$p = Get-Process TallyBridge -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+$p = Get-Process TallyBridge -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $p) { Set-Content $salida 'sin ventana' -Encoding UTF8; exit }
 function Todos {
   $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
@@ -56,6 +57,18 @@ try {
     $v = (Todos)[0]
     $v.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize($w, $h)
     $out += ('tamaño: {0} x {1}' -f $w, $h)
+  } elseif ($Accion -eq 'menu') {
+    # Abre el menú del ícono de la bandeja (el mensaje que la app escucha para las pruebas).
+    Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class M {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string s);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+}
+"@
+    $m = [M]::RegisterWindowMessage('TallyBridge-MenuBandeja')
+    [M]::PostMessage([IntPtr]0xffff, $m, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    $out += 'menú pedido'
   } else { $out += 'acción desconocida: ' + $Accion }
 } catch { $out += 'error: ' + $_.Exception.Message }
 Set-Content $salida ($out -join "`r`n") -Encoding UTF8
