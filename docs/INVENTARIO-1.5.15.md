@@ -29,6 +29,16 @@ nota «Revisión 2.0 (17 dic 2026)»; los anexos, al final de cada parte.
   «Aprobado por Javier (fecha)». Las de Windows vuelven con la app de Windows.
 - Solo la Osee se probó con el equipo real; las otras siete marcas, con simuladores.
 
+### Windows (18 dic 2026)
+
+La app de Windows, repasada contra la parte B (la ventana): [INVENTARIO-WINDOWS.md](INVENTARIO-WINDOWS.md), con una
+fila por función, lo que falta en orden de importancia y las dudas para decidir.
+- 25 funciones probadas en la laptop con la Osee real.
+- 69 hechas sin probar en Windows (21 son del motor, el mismo de la Mac).
+- 7 parciales, 2 faltan, 8 esperan al IFB de Windows y 15 no aplican.
+- Lo que más pesa: el paquete MSIX para la Store (sin él, Windows bloquea la app) y el IFB. Fuera del inventario: si el
+  motor, que en Windows es un proceso aparte, se cae, la ventana no se entera.
+
 ### Arreglos de la tarde del 17 dic
 
 La tabla de arriba es la revisión de la mañana. Esa tarde se corrigieron sus fallas y se aplicó lo que Javier decidió:
@@ -77,5 +87,5 @@ Javier decidió lo que quedaba pendiente. Cada línea tocada lleva la nota «Ron
 | Motor (marcas, búsqueda, envío a TallyComm, mapeo, configuración) | `core/` (Go), con simuladores en `core/sim/` y pruebas `core/*_test.go` |
 | Interfaz en C del motor | `core/capi/` (`tallybridge.h`); la arma `core/build-lib.sh` |
 | App de Mac (ventana, barra de menú, IFB con LiveKit) | `mac/` (SwiftUI) |
-| App de Windows | Después (WinUI 3); hasta entonces Windows sigue con la 1.5.x |
+| App de Windows | `windows/TallyBridge` (WinUI 3, Native AOT) con el motor como `tallybridge-motor.exe` (`core/cmd/motor`); se arma en GitHub. Hasta que salga por la Store, Windows sigue con la 1.5.x |
 | Textos en inglés y español | Un solo catálogo, compartido por el motor y las dos apps |
