@@ -1,6 +1,8 @@
 // Un evento completo sin tocar nada: el TallyComm de verdad (index.js y sus páginas) corriendo en esta Mac, un LiveKit
 // local, el Director y el Talent en navegadores, y el IFB de TallyBridge mandando audio.
 //
+// `--ifb` puede ser también un guion que lo abra en otro equipo (por ssh en la laptop con Windows): solo usa su entrada y salida.
+//
 //   node estudio.mjs --ifb <tallybridge-ifb> [--talent mac|android] [--serie <adb>] [--mantener]
 //
 // Usa una copia temporal de TallyComm con una cuenta de prueba: no toca el servidor real ni los datos del repo.
@@ -100,7 +102,10 @@ async function chrome(nombre, url, wav) {
 const adb = (...a) => execFileSync(ADB, [...(arg('serie') ? ['-s', arg('serie')] : []), ...a], { encoding: 'utf8' }).trim()
 async function chromeAndroid(url) {
   adb('reverse', `tcp:${PUERTO}`, `tcp:${PUERTO}`); cerrar.push(() => adb('reverse', '--remove', `tcp:${PUERTO}`))
-  adb('shell', 'input keyevent KEYCODE_WAKEUP')
+  // Que no se bloquee en medio de la prueba; al final queda como estaba.
+  const antes = adb('shell', 'settings get system screen_off_timeout')
+  adb('shell', 'settings put system screen_off_timeout 600000'); cerrar.push(() => adb('shell', `settings put system screen_off_timeout ${antes}`))
+  adb('shell', 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
   adb('shell', `am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '${url}'`)
   const puerto = adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote'); cerrar.push(() => adb('forward', '--remove', `tcp:${puerto}`))
   const t = await hasta(async () => (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find(x => x.type === 'page' && x.url.startsWith(WEB)), 15000)
@@ -189,6 +194,9 @@ async function correr() {
   await hasta(() => dir.js('tcEvent.paused')) // el botón dice «Reanudar» recién cuando el Director recibe la pausa
   await dir.tocar('#ec-pause-btn')
   revisar(await hasta(() => tal.js(`document.getElementById('ifb-hero').dataset.state==='receiving'`), 15000), 'al reanudar, vuelve a recibir')
+  await espera(1500); m = await tal.js(MEDIR(1500))
+  revisar(m?.suena && Math.abs(m.db + 22.3) < 1.5, 'después de la pausa suena de verdad', dB(m))
+  revisar(!(await tal.texto('#ifb-db')).startsWith('-∞'), 'y el medidor del Talent se mueve', `${await tal.texto('#ifb-db')}, medidor ${await tal.js('ifbAudioCtx?.state')}`)
   if (arg('fotos')) { await tal.foto(path.join(arg('fotos'), `talent-${TALENT}.png`)); await dir.foto(path.join(arg('fotos'), 'director.png')) }
   if (MANTENER) { linea(`abierto: ${WEB} (Ctrl+C para cerrar)`); await new Promise(r => process.once('SIGINT', r)) }
 
