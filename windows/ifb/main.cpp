@@ -14,6 +14,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include "captura.hpp"
+#include "cue.hpp"
+#include "reloj.hpp"
 #include "retorno.hpp"
 
 #ifdef _WIN32
@@ -40,7 +43,8 @@ class App {
 public:
     App() : ret_(loop_, {
         [](const std::string& st, const std::string& why) { event("return", {{"state", st}, {"reason", why}}); },
-        [](const std::vector<std::string>& ids) { event("participants", {{"identities", ids}}); }}) {}
+        [](const std::vector<std::string>& ids) { event("participants", {{"identities", ids}}); }}),
+        cue_(loop_.mixer, [](const std::string& st, const std::string& why) { event("cue", {{"state", st}, {"reason", why}}); }) {}
 
     json call(const std::string& m, const json& a) {
         if (m == "inputs") {
@@ -56,6 +60,9 @@ public:
         }
         if (m == "talent") { ret_.setTalent(a.at("talent")); return nullptr; }
         if (m == "unpublish") { ret_.close(); return nullptr; }
+        if (m == "cueConnect") { cue_.connect(a.at("livekitUrl"), a.at("token"), a.value("trackName", "ifb-director-cue"), a.value("director", "")); return nullptr; }
+        if (m == "cueDirector") { cue_.setDirector(a.value("director", "")); return nullptr; }
+        if (m == "cueClose") { cue_.close(); return nullptr; }
         if (m == "levels") {
             auto v = loop_.mixer.takeLevels();
             auto h = loop_.takeHealth();
@@ -63,12 +70,12 @@ public:
                     {"cue", v.cueDb}, {"cuePeak", v.cuePeakDb}, {"output", v.outputDb}, {"outputPeak", v.outputPeakDb},
                     {"reduction", v.reductionDb}, {"ducked", v.ducked}, {"voice", v.cueVoice},
                     {"buffered", loop_.program.bufferedSeconds()},
-                    {"health", {{"blocks", h.blocks}, {"late", h.late}, {"failed", h.failed}, {"maxLateMs", h.maxLateMs}, {"maxSendMs", h.maxSendMs}}}};
+                    {"health", {{"blocks", h.blocks}, {"late", h.late}, {"failed", h.failed}, {"programCuts", h.programCuts}, {"cueCuts", h.cueCuts}, {"maxLateMs", h.maxLateMs}, {"maxSendMs", h.maxSendMs}}}};
         }
         throw std::runtime_error("método desconocido: " + m);
     }
 
-    void close() { ret_.close(); std::lock_guard l(m_); capture_.reset(); }
+    void close() { cue_.close(); ret_.close(); std::lock_guard l(m_); capture_.reset(); }
 
 private:
     /// {} la cierra; {"id","channel","stereo"} abre una entrada; {"tone":hz,"db":…,"rate":…} es para probar.
@@ -89,6 +96,7 @@ private:
     std::mutex m_;
     std::unique_ptr<Capture> capture_;
     Return ret_;
+    Cue cue_;
 };
 
 } // namespace

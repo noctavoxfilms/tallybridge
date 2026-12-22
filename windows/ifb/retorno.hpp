@@ -3,39 +3,13 @@
 // 48 kbps, con RED y sin DTX, sin suscribirse a nadie.
 #pragma once
 
-#include <atomic>
-#include <condition_variable>
-#include <deque>
-#include <functional>
-#include <memory>
-#include <mutex>
-#include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 
-#include <livekit/livekit.h>
-
-#include "captura.hpp"
 #include "mezcla.hpp"
+#include "sala.hpp"
 
 namespace ifb {
-
-/// Hace las tareas de a una, en su hilo. Los avisos de LiveKit llegan en un hilo del SDK donde no se puede esperar
-/// (un pedido hecho ahí adentro se traba): se anotan acá y se atienden aparte.
-class TaskQueue {
-public:
-    TaskQueue();
-    ~TaskQueue();
-    void post(std::function<void()>);
-
-private:
-    std::mutex m_;
-    std::condition_variable cv_;
-    std::deque<std::function<void()>> q_;
-    bool stop_ = false;
-    std::thread thread_;
-};
 
 /// El hilo de la mezcla: cada 10 ms toma el programa, le suma el Cue, lo limita y lo entrega.
 class MixLoop {
@@ -51,7 +25,7 @@ public:
     /// A dónde va lo mezclado (nulo: a ningún lado, solo medidores).
     void setSource(std::shared_ptr<livekit::AudioSource>);
 
-    struct Health { long blocks = 0, late = 0, failed = 0; double maxLateMs = 0, maxSendMs = 0; };
+    struct Health { long blocks = 0, late = 0, failed = 0, programCuts = 0, cueCuts = 0; double maxLateMs = 0, maxSendMs = 0; };
     Health takeHealth(); // y la reinicia
 
 private:
@@ -81,9 +55,8 @@ public:
 
 private:
     struct Session;
-    void applyPermissions(const std::shared_ptr<Session>&);
-    std::shared_ptr<Session> current();
-    void end(std::shared_ptr<Session>);
+    void applyPermissions(Session&);
+    void end(Session&);
 
     MixLoop& loop_;
     ReturnEvents events_;
@@ -91,11 +64,7 @@ private:
     std::shared_ptr<Session> session_;
     std::vector<std::string> talent_;
     long gen_ = 0;
-    TaskQueue queue_;
+    TaskQueue queue_; // al final: se cierra primero, con lo demás todavía en pie
 };
-
-/// El último error que escribió LiveKit: `connect` solo dice que no pudo.
-std::string lastSdkError();
-void startSdk();
 
 } // namespace ifb

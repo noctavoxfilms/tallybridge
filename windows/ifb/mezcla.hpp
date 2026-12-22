@@ -235,9 +235,12 @@ public:
             frac_ += step;
             while (frac_ >= 1 && fill_ >= 2) { frac_ -= 1; r_ = (r_ + 1) & (cap - 1); fill_--; }
         }
-        if (i < count) { std::fill(out + i, out + count, 0.0f); priming_ = true; }
+        if (i < count) { std::fill(out + i, out + count, 0.0f); priming_ = true; cuts_++; } // se vació: esperar otra vez `target`
         return i;
     }
+
+    /// Cuántas veces se quedó sin audio desde la última consulta (para el registro).
+    int takeCuts() { std::lock_guard l(m_); int c = cuts_; cuts_ = 0; return c; }
 
 private:
     void clear() { r_ = 0; fill_ = 0; frac_ = 0; priming_ = true; smooth_ = 0; }
@@ -245,7 +248,7 @@ private:
     mutable std::mutex m_;
     double outRate_, target_, max_;
     std::vector<float> buf_;
-    int r_ = 0, fill_ = 0;
+    int r_ = 0, fill_ = 0, cuts_ = 0;
     double frac_ = 0, inRate_ = 0, smooth_ = 0;
     bool priming_ = true;
 };

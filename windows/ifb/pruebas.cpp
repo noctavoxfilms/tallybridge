@@ -12,9 +12,9 @@ static int fallas = 0, hechas = 0;
 #define ESPERAR(c, ...) do { hechas++; if (!(c)) { fallas++; std::printf("FALLÓ línea %d: %s  ", __LINE__, #c); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
 
 static std::vector<float> seno(float db, int n, float hz = 440, int start = 0, float rate = 48000) {
-    float a = std::pow(10.0f, db / 20);
+    double a = std::pow(10.0, double(db) / 20);
     std::vector<float> x(n);
-    for (int i = 0; i < n; i++) x[i] = a * std::sin(2 * kPi * hz * float(i + start) / rate);
+    for (int i = 0; i < n; i++) x[i] = float(a * std::sin(2 * 3.14159265358979323846 * hz * (i + start) / rate));
     return x;
 }
 static float rmsDb(const std::vector<float>& x, size_t from) {

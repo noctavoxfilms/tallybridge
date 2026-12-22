@@ -10,9 +10,11 @@
 #include "captura.hpp"
 #include "reloj.hpp"
 
+#include <initguid.h> // las PKEY_… quedan definidas acá
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
+#include <propkey.h>
 #include <ksmedia.h>
 #include <wrl/client.h>
 

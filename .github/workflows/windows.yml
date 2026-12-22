@@ -74,6 +74,23 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
       - name: Pruebas de la mezcla
         run: ifb-build/Release/pruebas.exe
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: core/go.sum
+      # Un LiveKit local, el TallyComm simulado y tres copias del programa: el puente, un Talent y un Director.
+      - name: De punta a punta
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $v = '1.14.1'
+          Invoke-WebRequest "https://github.com/livekit/livekit/releases/download/v$v/livekit_${v}_windows_amd64.zip" -OutFile lk.zip
+          if ((Get-FileHash lk.zip -Algorithm SHA256).Hash -ne 'E97E314CDE8907ED0A99AEBCA43F569F9E1DDB0A04E995C37BD04C4ACF202734') { throw 'livekit-server: el sello no coincide' }
+          Expand-Archive lk.zip lk
+          Push-Location core; go build -o ../simular.exe ./cmd/simular; if ($LASTEXITCODE) { exit 1 }; Pop-Location
+          $env:PYTHONUTF8 = '1'
+          python windows/pruebas/ifb/prueba.py ifb-build/Release/tallybridge-ifb.exe ./simular.exe (Get-ChildItem lk -Recurse -Filter livekit-server.exe).FullName
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
           name: tallybridge-ifb-x64-prueba
