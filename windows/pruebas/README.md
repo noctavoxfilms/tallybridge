@@ -104,6 +104,8 @@ necesita el runtime de Visual C++: el armado lo deja al lado.
 `Downloads\TallyBridge-pruebas\paquete`. Usa la copia `TallyBridge-prueba-x64.msix`, con otra identidad y sin firma: se instala
 con `-AllowUnsigned`, sin certificados ni modo de desarrollador. Por SSH, Windows no deja instalar (`0x80070005`, «Failed to
 initialize PLM»): el guion lo hace en la sesión de Javier. El evento entero con ella: `PAQUETE=1` en `pruebas/estudio`.
+Después de probar el caso de «usuario nuevo», borrar `LocalCache\Roaming\.tallybridge` y `LocalCache\Local\TallyBridge\ajustes.txt` de la
+carpeta del paquete: si quedan, tapan la configuración de siempre y la app abre sin sala (`HACER=ver` los muestra).
 
 - **La carpeta propia tapa a AppData:** si la copia instalada ya creó una configuración suya, no ve la de siempre.
 - **Los avisos de Windows que oscurecen la pantalla** (Firewall, reinicio pendiente) se comen los clics de mouse; lo que va por
