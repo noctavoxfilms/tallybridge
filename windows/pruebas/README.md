@@ -98,6 +98,17 @@ sin la publicación, y al avisar una desuscripción le dice al servidor que ya n
 no hay que hacer llamadas que esperen respuesta (el SDK advierte que se traban): todo pasa por `TaskQueue`. `livekit.dll`
 necesita el runtime de Visual C++: el armado lo deja al lado.
 
+## El paquete de la Store (`paquete.ps1`)
+
+`./correr.sh paquete.ps1 HACER=instalar|actualizar|abrir|ver|quitar`, con los `.msix` del artefacto `TallyBridge-Store-x64` en
+`Downloads\TallyBridge-pruebas\paquete`. Usa la copia `TallyBridge-prueba-x64.msix`, con otra identidad y sin firma: se instala
+con `-AllowUnsigned`, sin certificados ni modo de desarrollador. Por SSH, Windows no deja instalar (`0x80070005`, «Failed to
+initialize PLM»): el guion lo hace en la sesión de Javier. El evento entero con ella: `PAQUETE=1` en `pruebas/estudio`.
+
+- **La carpeta propia tapa a AppData:** si la copia instalada ya creó una configuración suya, no ve la de siempre.
+- **Los avisos de Windows que oscurecen la pantalla** (Firewall, reinicio pendiente) se comen los clics de mouse; lo que va por
+  UI Automation sigue funcionando. No se cierran ni se leen: los contesta Javier.
+
 ## Al salir
 
 Al salir, el registro de la app anota lo que hace el motor («motor al salir: TALLY cam2+4 CLEAR → OK») y con qué

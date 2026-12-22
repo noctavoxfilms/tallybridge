@@ -103,8 +103,21 @@ Center; no van en este archivo (el repositorio es público). TallyComm borra los
 
 ## Capturas
 
-De 1 a 10 por idioma, en PNG y de 1366 × 768 o más. Faltan. Solo con datos de prueba: ninguna sala, clave ni dirección real.
-1. En operación con la Osee: tira de cámaras con una al aire y otra en previo, y el IFB enviando.
-2. Sin switcher: las ocho marcas y la búsqueda en la red.
-3. El menú de entradas de audio.
-4. La ventana angosta.
+En `capturas/`, cuatro por idioma (1472 × 781; la Store pide 1366 × 768 o más), con datos de prueba: Osee simulada, evento
+local y entradas de audio de mentira. Se vuelven a sacar en un minuto con
+`node pruebas/estudio/estudio.mjs --tienda <carpeta>` (hace falta la app suelta en la laptop).
+
+| Archivo | Texto en español | Texto en inglés |
+|---|---|---|
+| `1-al-aire` | El tally de tus 8 cámaras y el audio para tu talento, en una sola ventana | Tally for your 8 cameras and your talent's audio in one window |
+| `2-cue` | El director habla y el programa baja solo | The director speaks and the program ducks automatically |
+| `3-marcas` | Ocho marcas de switchers y software, y búsqueda en tu red | Eight brands of switchers and software, plus network search |
+| `4-entradas` | Usa cualquier entrada de audio del equipo | Use any audio input on your PC |
+
+## Antes de enviar
+
+- El paquete: artefacto `TallyBridge-Store-x64` de la última corrida en verde. La certificación de Microsoft corre sola después
+  (trabajo «certificacion»). La marca «Blocked executables» es opcional: solo cuenta para el modo S de Windows.
+- Subir la versión (`TallyBridge.csproj` y `Package.appxmanifest`) si ya se envió esa misma.
+- Crear el evento de prueba para el revisor y pegar sala y clave en Partner Center (lo hace Javier).
+- El cuestionario de edades y el precio se llenan en Partner Center.

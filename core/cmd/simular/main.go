@@ -14,6 +14,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/noctavoxfilms/tallybridge/core/sim"
@@ -23,6 +24,9 @@ func main() {
 	every := flag.Duration("cada", 4*time.Second, "cada cuánto cambia la toma")
 	stopAfter := flag.Duration("callar", 0, "deja de contestar después de este tiempo (0 = nunca), para ver el corte")
 	ifbKey := flag.String("ifb", "", "clave del evento para el IFB de mentira (con un livekit-server --dev local); vacío = sin IFB")
+	where := flag.String("osee", "127.0.0.1:19010", "dónde escucha la Osee de mentira (0.0.0.0:19010 para que la vea otro equipo)")
+	name := flag.String("nombre", "GoStream_SIM", "cómo se llama la Osee de mentira")
+	inputs := flag.String("entradas", "CAM 1,CAM 2,CAM 3,CAM 4,IN5,IN6,IN7,IN8", "los nombres de sus ocho entradas")
 	flag.Parse()
 
 	if *ifbKey != "" {
@@ -39,12 +43,17 @@ func main() {
 	})
 	go func() { log.Fatal(http.ListenAndServe("127.0.0.1:4788", nil)) }()
 
-	o, err := sim.NewOseeAt("127.0.0.1:19010")
+	o, err := sim.NewOseeAt(*where)
 	if err != nil {
 		log.Fatal(err)
 	}
-	o.Name = "GoStream_SIM"
-	o.Short = map[int]string{1: "CAM 1", 2: "CAM 2", 3: "CAM 3", 4: "CAM 4", 4001: "IN5", 4002: "IN6", 4003: "IN7", 4004: "IN8", 3010: "STILL1", 3020: "STILL2", 5001: "COLOR"}
+	o.Name = *name
+	o.Short = map[int]string{3010: "STILL1", 3020: "STILL2", 5001: "COLOR"}
+	for i, n := range strings.Split(*inputs, ",") {
+		if i < 8 {
+			o.Short[[]int{1, 2, 3, 4, 4001, 4002, 4003, 4004}[i]] = n
+		}
+	}
 	log.Printf("Osee de mentira en %s; TallyComm de mentira en 127.0.0.1:4788", o.Addr)
 	cuts := [][2][]int{{{1}, {2}}, {{2}, {3}}, {{3}, {4001}}, {{4001}, {1}}, {{1, 4002}, {2}}}
 	start := time.Now()

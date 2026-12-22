@@ -6,6 +6,7 @@
 #                                        Necesita simular.exe en Downloads\TallyBridge-pruebas.
 #   correr.sh ifb/abrir-app.ps1 SIM=2 URL=<http://…> SALA=<sala> CLAVE=<clave de esa sala de prueba>
 #                                        con el TallyComm del estudio automático (pruebas/estudio/estudio.mjs --app)
+# Con SIM=2 TIENDA=es|en OSEE=<ip>: en ese idioma, con el tamaño y los nombres de las capturas de la Store.
 # Con SIM=2 PAQUETE=1 abre la app instalada como paquete de la Store (paquete.ps1) en vez de la carpeta suelta. Al paquete
 # no se le pueden pasar variables: la configuración de Javier se aparta (.tallybridge-apartada) y la variable de las
 # entradas se pone en su usuario. Las dos cosas las deshace app-laptop.sh cerrar.
@@ -19,6 +20,12 @@ hda-1|Micrófono (Realtek(R) Audio)|2|hdaudio|1|-40
 usb-2|GoStream Duet USB|2|usb|1|-14
 root-1|CABLE Output (VB-Audio Virtual Cable)|2|root|1|-20
 '@
+$tienda = '__TIENDA__' -in 'es', 'en'; $idioma = 'es'; $ventana = '156,24,1200,748'; $osee = ''; $historia = ''
+if ($tienda) {
+  $idioma = '__TIENDA__'; $ventana = '8,2,1488,790'; $osee = '"switcher":"osee","oseeHost":"__OSEE__",'; $historia = '"osee":["__OSEE__"]'
+  $n = if ($idioma -eq 'es') { 'Interfaz de audio USB', 'Micrófono' } else { 'USB Audio Interface', 'Microphone' }
+  $lista = $lista.Replace('Consola USB (Focusrite 4i4)', $n[0]).Replace('Micrófono', $n[1])
+}
 [IO.File]::WriteAllText("$env:TEMP\tb-entradas.txt", $lista.Replace("`r", ''), (New-Object Text.UTF8Encoding $false))
 Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb, simular -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" -or $_.Path -like '*\Noctavox.TallyBridge.Prueba_*' } | Stop-Process -Force
 Start-Sleep 1
@@ -28,7 +35,7 @@ $aj = "$env:LOCALAPPDATA\TallyBridge\ajustes.txt"; $apartados = "$base\ajustes-d
 if ('__SIM__' -eq '0') { if (Test-Path $apartados) { Move-Item $apartados $aj -Force } }
 else {
   if (-not (Test-Path $apartados) -and (Test-Path $aj)) { Copy-Item $aj $apartados }
-  [IO.File]::WriteAllText($aj, "idioma=es`navisoBandeja=1`nventana=156,24,1200,748`n", (New-Object Text.UTF8Encoding $false))
+  [IO.File]::WriteAllText($aj, "idioma=$idioma`navisoBandeja=1`nventana=$ventana`n", (New-Object Text.UTF8Encoding $false))
 }
 $f = "$env:TEMP\tb-abrir-ifb.ps1"
 $antes = ''
@@ -39,7 +46,7 @@ if ('__SIM__' -eq '1') {
 }
 if ('__SIM__' -eq '2') {
   $casa = "$base\casa-estudio"; New-Item -ItemType Directory "$casa\.tallybridge" -Force | Out-Null
-  [IO.File]::WriteAllText("$casa\.tallybridge\tallybridge-config.json", '{"config":{"tallyUrl":"__URL__","tallyRoom":"__SALA__","tallyApiKey":"__CLAVE__"},"mapping":{},"history":{}}')
+  [IO.File]::WriteAllText("$casa\.tallybridge\tallybridge-config.json", '{"config":{' + $osee + '"tallyUrl":"__URL__","tallyRoom":"__SALA__","tallyApiKey":"__CLAVE__"},"mapping":{},"history":{' + $historia + '}}')
   $antes = "`$env:APPDATA = '$casa'; "
 }
 if ('__PAQUETE__' -eq '1') {

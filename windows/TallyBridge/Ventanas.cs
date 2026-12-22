@@ -503,8 +503,9 @@ public sealed class Ventanas
 
             var archivo = new StackPanel { Spacing = 6 };
             archivo.Children.Add(Etiqueta(L.T("ui.configFile")));
-            var ruta = TB.TextoMono(@"%APPDATA%\.tallybridge\tallybridge-config.json", 12);
+            var ruta = TB.TextoMono(RutaConfig(), 12);
             ruta.IsTextSelectionEnabled = true;
+            ruta.TextWrapping = TextWrapping.Wrap;
             archivo.Children.Add(ruta);
             panel.Children.Add(archivo);
 
@@ -519,6 +520,21 @@ public sealed class Ventanas
         Armar();
         await Mostrar(d);
         despues?.Invoke();
+    }
+
+    /// Dónde está de verdad la configuración. En el paquete de la Store, quien ya usaba la 1.5 sigue con su archivo de
+    /// siempre; para los demás, Windows lo guarda en la carpeta propia del paquete, que se borra al desinstalar.
+    private static string RutaConfig()
+    {
+        const string archivo = @".tallybridge\tallybridge-config.json";
+        try
+        {
+            var propia = Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "Roaming", archivo);
+            if (File.Exists(propia))
+                return propia.Replace(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%");
+        }
+        catch { } // Sin paquete no hay carpeta propia.
+        return @"%APPDATA%\" + archivo;
     }
 
     // MARK: Acerca de

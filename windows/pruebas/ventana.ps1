@@ -1,5 +1,6 @@
 # Funciones para mirar y apretar la ventana de TallyBridge desde un guion que corre en la sesión de Javier (sesion.sh las
-# pone adelante): App, Principal, Foto <archivo>, FotoMenu <archivo>, Textos, Ifb, Toca '<nombre*>', Tamano <ancho> <alto>, Aviso <título> <segundos>. Nunca escriben claves.
+# pone adelante): App, Principal, Foto <archivo>, FotoLimpia <archivo> (sin el borde
+# invisible y con el menú que esté abierto, aunque algo lo tape), FotoMenu <archivo>, Textos, Ifb, Toca '<nombre*>', Tamano <ancho> <alto>, Aviso <título> <segundos>. Nunca escriben claves.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -33,6 +34,20 @@ function Foto($nombre) {
   $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b)
   $dc = $g.GetHdc(); [W]::PrintWindow($v.H, $dc, 2) | Out-Null; $g.ReleaseHdc($dc); $g.Dispose()
   $b.Save("$env:TEMP\$nombre", [Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
+}
+function De($h) {
+  $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null; $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T), ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [Drawing.Graphics]::FromImage($b); $dc = $g.GetHdc(); [W]::PrintWindow($h, $dc, 2) | Out-Null; $g.ReleaseHdc($dc); $g.Dispose(); @{B = $b; R = $r}
+}
+function FotoLimpia($nombre) {
+  $m = Principal; $v = De $m.H; $g = [Drawing.Graphics]::FromImage($v.B)
+  foreach ($h in [W]::De([uint32](App).Id)) { if ($h -eq $m.H) { continue }; $x = De $h; if ($x.B.Width -gt 40 -and $x.B.Height -gt 40) { 
+      # La ventana del menú trae alrededor un margen transparente (la sombra), que sale negro: se copia solo el menú, con sus esquinas.
+      $w = $x.B.Width - 20; $a = $x.B.Height - 21; $l = $x.R.L - $v.R.L + 10; $t = $x.R.T - $v.R.T + 2; $q = New-Object Drawing.Drawing2D.GraphicsPath
+      $q.AddArc($l, $t, 16, 16, 180, 90); $q.AddArc($l + $w - 16, $t, 16, 16, 270, 90); $q.AddArc($l + $w - 16, $t + $a - 16, 16, 16, 0, 90); $q.AddArc($l, $t + $a - 16, 16, 16, 90, 90); $q.CloseFigure()
+      $g.SetClip($q); $g.DrawImage($x.B, (New-Object Drawing.Rectangle $l, $t, $w, $a), 10, 2, $w, $a, [Drawing.GraphicsUnit]::Pixel); $g.ResetClip() }; "con menú: $($x.B.Width)x$($x.B.Height)" }
+  $g.Dispose(); $c = $v.B.Clone((New-Object Drawing.Rectangle 8, 1, ($v.B.Width - 16), ($v.B.Height - 9)), $v.B.PixelFormat)
+  $c.Save("$env:TEMP\$nombre", [Drawing.Imaging.ImageFormat]::Png); "$nombre $($c.Width)x$($c.Height)"
 }
 function Todos {
   $A = [System.Windows.Automation.AutomationElement]; $p = App

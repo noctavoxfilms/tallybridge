@@ -16,7 +16,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : (process.argv[i + 1]?.startsWith('--') ?? true) ? true : process.argv[i + 1] }
-const IFB = arg('ifb'), TALENT = arg('talent', 'mac'), MANTENER = arg('mantener', false), APP = arg('app')
+const IFB = arg('ifb'), TALENT = arg('talent', 'mac'), MANTENER = arg('mantener', false), APP = arg('app'), TIENDA = arg('tienda')
 const TC = arg('tallycomm', path.join(os.homedir(), 'Documents/TallyComm'))
 const CHROME = arg('chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const ADB = arg('adb', path.join(os.homedir(), 'Library/Android/sdk/platform-tools/adb'))
@@ -136,7 +136,7 @@ function puente() {
 }
 
 async function correr() {
-  const cuenta = await servidores(), SALA = 'ESTUDIO'
+  const cuenta = await servidores(), SALA = TIENDA ? 'SHOW2026' : 'ESTUDIO'
   const ev = await api('/api/event', { name: 'Estudio', code: SALA, members: [{ name: 'Dani', role: 'director' }, { name: 'Tali', role: 'talent', tallyCams: [1] }] }, { Authorization: 'Bearer ' + cuenta })
   revisar(ev.ok, 'crea el evento', ev.error)
   const llave = { 'x-tallycomm-key': ev.tallyKey }
@@ -152,6 +152,7 @@ async function correr() {
   await exigir(await hasta(() => dir.js(`ws&&ws.readyState===1`)), 'entra el Director', dir)
   revisar((await api('/api/ifb/bridge-token', { room: SALA }, llave)).error === 'EVENT_NOT_STARTED', 'sin evento iniciado, el IFB no puede publicar')
 
+  if (TIENDA) return conTienda(dir, tal, SALA, ev.tallyKey)
   if (APP) return conApp(dir, tal, SALA, ev.tallyKey)
 
   await dir.tocar('.ec-start')
@@ -256,6 +257,23 @@ async function conApp(dir, tal, SALA, CLAVE) {
   await hasta(() => dir.js('ifbBridgeReady')); await app('salir', 'cerrada')
   revisar(await estado('waiting-source', 8000), 'se sale de la app al aire y el Talent lo ve', await tal.texto('#tal-state'))
   revisar(await hasta(() => dir.js('!ifbBridgeReady'), 8000), 'y el Director ya no puede dar Cue'); await cerrarApp()
+}
+
+/// Las capturas de la Microsoft Store en `--tienda <carpeta>`, en los dos idiomas: una Osee simulada en esta Mac y el evento local.
+async function conTienda(dir, tal, SALA, CLAVE) {
+  const guion = path.join(import.meta.dirname, '../../windows/tienda/capturas.sh'), sim = path.join(TMP, 'simular')
+  execFileSync('go', ['build', '-o', sim, './cmd/simular'], { cwd: path.join(import.meta.dirname, '../../core') })
+  abrir('simular', sim, ['-cada', '1h', '-osee', `${IP}:19010`, '-nombre', 'GoStream Duet', '-entradas', 'HOST,WIDE,GUEST,JIB,SLIDES,VIDEO,IN7,IN8'])
+  const app = (m, id) => new Promise((r, x) => execFile(guion, [m, id, TIENDA], { encoding: 'utf8', timeout: 60000,
+    env: { ...process.env, URL: `http://${IP}:${PUERTO}`, SALA, CLAVE, OSEE: IP } }, (e, texto) => { linea(`${m} ${id}: ${texto.trim()}`); e ? x(e) : r(texto) }))
+  const estado = e => hasta(() => tal.js(`document.getElementById('ifb-hero').dataset.state==='${e}'`), 15000)
+  cerrar.push(() => app('cerrar', 'es'))
+  for (const id of ['es', 'en']) {
+    await app('abrir', id); await hasta(() => dir.donde('.ec-start')); await dir.tocar('.ec-start')
+    revisar(await estado('receiving'), `${id}: el Talent recibe`); await espera(1500); await app('aire', id)
+    await hasta(() => dir.js('ifbBridgeReady')); await dir.raton('mousePressed', '#talent-cue-btn'); revisar(await estado('cue-active'), `${id}: el Director habla`)
+    await app('cue', id); await dir.raton('mouseReleased', '#talent-cue-btn'); await espera(500); await dir.tocar('.ec-end'); await espera(1000)
+  }
 }
 
 let error = null

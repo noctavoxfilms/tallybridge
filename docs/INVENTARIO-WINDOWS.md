@@ -17,9 +17,9 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 |---|---|
 | Probada | 36 |
 | Probada a medias (una parte sin probar) | 2 |
-| Hecha (incluye lo que hace el motor) | 73 |
-| Parcial | 3 |
-| Falta | 2 |
+| Hecha (incluye lo que hace el motor) | 76 |
+| Parcial | 2 |
+| Falta | 0 |
 | No aplica | 15 |
 | **Total** | **131** |
 
@@ -28,9 +28,9 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 
 ## Lo que falta, de más a menos importante para un show
 
-1. **El paquete (PKG-06, PKG-12, PKG-01).** Un MSIX para la Microsoft Store, firmado por Microsoft, para x64 y ARM64.
-   Sin firma, el Control inteligente de aplicaciones bloquea la app y el motor. La cuenta de Partner Center
-   y el nombre «TallyBridge» ya están (22 dic 2026); hay que enviar la app antes del 22 mar 2027 o se pierde la reserva.
+1. ~~El paquete (PKG-06, PKG-12, PKG-01)~~. **Armado y probado en la laptop el 22 dic 2026**: 25 MB, x64 (el SDK de LiveKit
+   no existe para ARM64), pasa la certificación de Microsoft y un evento entero automático. **Falta enviarlo**, con el visto
+   bueno de Javier y antes del 22 mar 2027, o se pierde la reserva del nombre. La ficha: `windows/tienda/ficha.md`.
 2. ~~El IFB~~. **Hecho y probado el 22 dic 2026** en la laptop, con entradas de audio de mentira (la sesión de Windows App
    no ve las del equipo). **Falta probar sentado frente a la laptop:** una interfaz de audio de verdad elegida desde la
    app, desenchufarla al aire, «Escuchar» con audífonos y quitar el permiso de micrófono de Windows.
@@ -43,8 +43,8 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
      «Reintentar ahora». Con la ventana oculta, además una notificación.
    - No cubre un motor que sigue abierto pero deja de contestar.
    - Prueba: `windows/pruebas/caida` (CI y Mac).
-4. **Actualizaciones (ELE-14).** Con la Store las da la Store. Hay que confirmar que nunca cierre la app en medio de un
-   show. Si no hay Store, hace falta un aviso propio.
+4. **Actualizaciones (ELE-14).** Las da la Store. El paquete pide que nunca se actualice con la app abierta
+   (`uap17:UpdateWhileInUse`), pero eso lo entiende Windows 11 24H2 en adelante. Verlo con la primera actualización real.
 5. ~~Salir y Acerca de desde la ventana (ELE-15, UI-15)~~. **Hecho el 22 dic 2026**: los dos en Ajustes. «Acerca de»
    lleva las licencias de las letras (OFL) y de la biblioteca del motor. Probados en la laptop.
 6. **UI-12.** La vuelta animada del destello del tally (0,2 s), como en la Mac. Solo estético.
@@ -55,15 +55,17 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
   - Sin paquete, depende del interruptor de Windows «Permitir que las aplicaciones de escritorio accedan al micrófono».
   - Con MSIX hace falta la capacidad `microphone`.
   - La app no pregunta nada al abrir: la entrada se abre al elegirla y, si Windows no la deja, la franja ofrece «Abrir
-    Configuración». Con MSIX, Windows pregunta la primera vez: hay que verlo con el paquete.
+    Configuración». Con el paquete, el permiso queda en «preguntar»: falta verlo con un micrófono de verdad.
 - **Firewall (SWU-21, DSC-14, DSC-16).**
   - Windows no tiene «Red local», pero su Firewall puede preguntar o bloquear cuando el motor escucha por UDP: el
     19522 de AVMatrix y las respuestas de Bonjour del ATEM. Pasa sobre todo en redes marcadas como públicas.
-  - Sin probar. ¿Hace falta una ayuda?
+  - **Resuelto con el paquete (22 dic 2026):** el aviso salía al empezar a publicar el IFB (LiveKit abre puertos), tapaba
+    la pantalla y habría vuelto en cada actualización. El manifiesto declara los puertos del motor y del audio.
 - **Datos con MSIX (PKG-09, PKG-10, C-30).**
   - Un paquete puede virtualizar lo que la app escribe en `%APPDATA%`.
   - Entonces la 2.0 de la Store dejaría de compartir `tallybridge-config.json` con la 1.5.
-  - Verificarlo con el paquete real.
+  - **Verificado (22 dic 2026):** quien ya tenía la 1.5 sigue con su mismo archivo, y la app lo guarda ahí. Para un usuario
+    nuevo queda en la carpeta propia del paquete, que se borra al desinstalar. Ajustes muestra cuál es.
 - **Store (ELE-14).** ¿Puede la Store cerrar la app abierta para actualizarla?
 - ~~**PKG-01.** ¿Qué nombre de editor y qué nombre visible?~~ **Resuelto el 22 dic 2026.** Los datos del manifiesto:
   - `Identity/Name`: `Noctavox.TallyBridge`
@@ -195,7 +197,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-11 | No aplica | — | Dock de la Mac; lo cubren ELE-01 y «Abrir» en la bandeja. |
 | ELE-12 | Probada | BA; MB | Ícono de color, ayuda, sala, tira, IFB con su medidor, Abrir, Desconectar, Detener IFB, Ajustes y Salir. |
 | ELE-13 | Probada | MW; MO; BA; core/cmd/motor | Salir con CAM 2 y 4 al aire: «cam2+4 CLEAR → OK». Con el aviso de apagado simulado (WM_ENDSESSION), lo mismo. Sin probar un apagado de verdad. |
-| ELE-14 | Falta | — | No hay aviso de versión. Con la Store, las da la Store. |
+| ELE-14 | Hecha | Package.appxmanifest | Las da la Store; el paquete pide no actualizarse con la app abierta. |
 | ELE-15 | Hecha | MW; VE | «Salir» en la bandeja y en Ajustes; «Acerca de» en Ajustes. |
 | DSC-01 | Hecha | VT:418-478; PU:415-455 | Buscar, Buscando… y Buscar de nuevo. No se probó desde la ventana. |
 | DSC-02 | Hecha | VT:480-521 | Etiquetas «esta computadora», «contraseña» y «otra red». |
@@ -218,15 +220,15 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | DSC-19 | Hecha (motor) | core/discover.go | Resultado completo. |
 | DSC-20 | Hecha (motor) | core/discover.go | Solo lectura. |
 | DSC-21 | Hecha (motor) | core/engine.go | Líneas del registro con clave, traducidas. |
-| PKG-01 | Parcial | CS; app.manifest | TallyBridge, Noctavox, 2.0.0. Copyright y Description puestos; falta poner en el paquete la identidad de Partner Center (en Dudas). |
+| PKG-01 | Hecha | CS; app.manifest; Package.appxmanifest | TallyBridge, Noctavox, 2.0.0, con la identidad de Partner Center. |
 | PKG-02 | No aplica | — | Solo Mac. |
 | PKG-03 | No aplica | — | Info.plist de Mac (ver Dudas: micrófono). |
 | PKG-04 | No aplica | — | Entitlements de Mac. |
 | PKG-05 | No aplica | — | DMG. |
-| PKG-06 | Falta | CS; .github/workflows/windows.yml | Sin MSIX ni instalador: el CI deja una carpeta x64 de prueba. |
+| PKG-06 | Hecha | Package.appxmanifest; windows.yml | MSIX para la Store (25 MB) y copia de prueba sin firma. |
 | PKG-07 | Hecha | CS; windows.yml | Logos, letras y OFL; el motor va al lado de la app. |
 | PKG-08 | Hecha | CS | Windows App SDK y .NET 10 con Native AOT (con .NET 8 la app se congelaba); motor en Go. |
 | PKG-09 | Hecha | core/config.go | Lee la config de la 1.5 en `%APPDATA%\.tallybridge` (ver Dudas: MSIX). |
 | PKG-10 | Hecha | ID:224-260 | `%LOCALAPPDATA%\TallyBridge\ajustes.txt`: idioma, avisoBandeja, ventana. |
 | PKG-11 | No aplica | — | No hay servidor local. |
-| PKG-12 | Parcial | .github/workflows/windows.yml | Arma el motor y la app (solo x64). Sin ARM64, paquete ni publicación. |
+| PKG-12 | Parcial | .github/workflows/windows.yml; certificacion.yml | Arma todo, el paquete y su certificación (solo x64). El envío a la Store es a mano. |
