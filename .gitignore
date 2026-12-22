@@ -12,6 +12,7 @@ CLAUDE.md
 *.png
 # …pero los brand logos del switcher selector SÍ se versionan (pasan por electron-builder)
 !assets/brand/*.png
+!windows/TallyBridge/Assets/Store/*.png
 # Playwright MCP temp
 .playwright-mcp/
 

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El paquete de la Microsoft Store. Se usa solo con -p:Paquete=true (windows.yml, trabajo «paquete»).
+     Identity y PublisherDisplayName los asignó Partner Center el 22 dic 2026: no se cambian.
+     Version: la misma del .csproj con un .0 al final (el CI lo revisa). Cada envío a la Store necesita una mayor. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap17="http://schemas.microsoft.com/appx/manifest/uap/windows10/17"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap17 desktop2 rescap">
+
+  <Identity Name="Noctavox.TallyBridge" Publisher="CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E" Version="2.0.0.0" />
+
+  <Properties>
+    <DisplayName>TallyBridge</DisplayName>
+    <PublisherDisplayName>Noctavox</PublisherDisplayName>
+    <Logo>Assets\Store\StoreLogo.png</Logo>
+    <!-- Que una actualización nunca cierre la app en medio de un show: espera a que se cierre (Windows 11 24H2 o
+         posterior; las versiones anteriores no conocen este dato). -->
+    <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <!-- Los textos salen del catálogo del motor (core/i18n), no de acá: esto le dice a la Store los idiomas que tiene. -->
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="es-ES" />
+    <Resource Language="es-MX" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
+      <uap:VisualElements DisplayName="TallyBridge" Description="Switcher tally and IFB return for TallyComm"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Store\Square150x150Logo.png"
+        Square44x44Logo="Assets\Store\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Store\Wide310x150Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <!-- AVMatrix manda su tally por UDP a este puerto. Sin la regla, el Firewall lo bloquea o pregunta la primera vez. -->
+  <Extensions>
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="tallybridge-motor.exe">
+        <desktop2:Rule Direction="in" IPProtocol="UDP" LocalPortMin="19522" LocalPortMax="19522" Profile="all" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>

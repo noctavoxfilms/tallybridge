@@ -176,3 +176,109 @@ jobs:
           name: TallyBridge-Windows-x64-prueba
           path: app
           retention-days: 7
+
+  # El paquete MSIX de la Microsoft Store (sin firma: lo firma Microsoft) y una copia para probarlo.
+  paquete:
+    needs: ifb
+    if: ${{ !cancelled() }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: core/go.sum
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/download-artifact@v4
+        with: { name: tallybridge-ifb-x64-prueba, path: extras }
+      - name: Motor (tallybridge-motor.exe)
+        working-directory: core
+        run: go build -trimpath -o ../extras/tallybridge-motor.exe ./cmd/motor
+      - name: Paquete
+        shell: pwsh
+        run: |
+          [xml]$m = Get-Content windows/TallyBridge/Package.appxmanifest
+          [xml]$p = Get-Content windows/TallyBridge/TallyBridge.csproj
+          $v = $p.SelectSingleNode('//Version').InnerText
+          if ($m.Package.Identity.Version -ne "$v.0") { throw "El manifiesto dice $($m.Package.Identity.Version) y el proyecto $v" }
+          msbuild windows/TallyBridge/TallyBridge.csproj -restore -t:Publish -v:minimal `
+            -p:Configuration=Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:Paquete=true `
+            "-p:Extras=$pwd\extras\" "-p:AppxPackageDir=$pwd\salida\" -p:GenerateAppxPackageOnBuild=true `
+            -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxBundle=Never -p:AppxPackageSigningEnabled=false `
+            -p:AppxSymbolPackageEnabled=false
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem salida -Recurse -File | ForEach-Object { '{0}  {1:N0}' -f $_.FullName, $_.Length }
+      - name: Qué lleva adentro, y la copia para probar
+        shell: pwsh
+        run: |
+          $hecho = @(Get-ChildItem salida -Recurse -Filter 'TallyBridge*.msix' | Where-Object FullName -notlike '*Dependencies*')
+          if ($hecho.Count -ne 1) { throw "Se esperaba un paquete y hay $($hecho.Count)" }
+          New-Item -ItemType Directory listo | Out-Null
+          Copy-Item $hecho[0].FullName listo/TallyBridge-Store-x64.msix
+          $mk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" | Sort-Object FullName)[-1].FullName
+          & $mk unpack /p listo\TallyBridge-Store-x64.msix /d abierto /o | Out-Null
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem abierto -Recurse -File | Sort-Object Length -Descending | Select-Object -First 25 | ForEach-Object { '{0,14:N0}  {1}' -f $_.Length, $_.FullName.Substring("$pwd\abierto\".Length) }
+          '{0} archivos, {1:N1} MB; el paquete, {2:N1} MB' -f (Get-ChildItem abierto -Recurse -File).Count, ((Get-ChildItem abierto -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), ((Get-Item listo/TallyBridge-Store-x64.msix).Length / 1MB)
+          Get-Content abierto/AppxManifest.xml
+          # Lo que no puede faltar, y ninguna DLL nuestra (tiene que ser el .exe nativo).
+          foreach ($f in 'TallyBridge.exe', 'tallybridge-motor.exe', 'tallybridge-ifb.exe', 'livekit.dll', 'livekit_ffi.dll', 'resources.pri',
+            'Assets\TallyBridge.ico', 'Assets\brand\osee.png', 'Assets\licencias-audio.txt') { if (-not (Test-Path "abierto\$f")) { throw "falta $f" } }
+          if (Test-Path abierto\TallyBridge.dll) { throw 'salió TallyBridge.dll: no se armó con Native AOT' }
+          # La copia de prueba: sin firma y con otra identidad. Windows 11 la instala con Add-AppxPackage -AllowUnsigned
+          # (como administrador) sin certificados ni modo de desarrollador, gracias a este OID en el editor.
+          Remove-Item abierto\AppxBlockMap.xml, abierto\AppxSignature.p7x, abierto\AppxMetadata, 'abierto\[Content_Types].xml' -Recurse -Force -ErrorAction SilentlyContinue
+          $a = "$pwd\abierto\AppxManifest.xml"
+          $x = [IO.File]::ReadAllText($a)
+          $n = $x.Replace('Name="Noctavox.TallyBridge"', 'Name="Noctavox.TallyBridge.Prueba"').Replace('Publisher="CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E"', 'Publisher="CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E, OID.2.25.311729368913984317654407730594956997722=1"')
+          if ($n -eq $x) { throw 'no se cambió la identidad' }
+          [IO.File]::WriteAllText($a, $n)
+          & $mk pack /d abierto /p listo\TallyBridge-prueba-x64.msix /o | Select-Object -Last 3
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem salida -Recurse -Filter '*WindowsAppRuntime*.msix' | Where-Object FullName -like '*x64*' | Copy-Item -Destination listo
+          Get-ChildItem listo | ForEach-Object { '{0}  {1:N0}' -f $_.Name, $_.Length }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TallyBridge-Store-x64
+          path: listo
+          retention-days: 14
+
+  # Las mismas pruebas que hace la Store al recibir el paquete (Windows App Certification Kit). El paquete se firma acá
+  # con un certificado que nace y muere con esta máquina de GitHub.
+  certificacion:
+    needs: paquete
+    if: ${{ !cancelled() && needs.paquete.result == 'success' }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: TallyBridge-Store-x64, path: listo }
+      - name: Certificación
+        shell: powershell
+        timeout-minutes: 15
+        run: |
+          $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate $c -FilePath c.cer | Out-Null
+          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $st = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName)[-1].FullName
+          Copy-Item listo\TallyBridge-Store-x64.msix firmado.msix
+          & $st sign /fd SHA256 /sha1 $c.Thumbprint firmado.msix
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem listo -Filter '*WindowsAppRuntime*' | ForEach-Object { Add-AppxPackage $_.FullName }
+          $ac = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          & $ac reset
+          & $ac test -appxpackagepath "$pwd\firmado.msix" -reportoutputpath "$pwd\informe.xml"
+          "appcert: $LASTEXITCODE"
+          [xml]$i = Get-Content informe.xml
+          "Resultado general: $($i.REPORT.OVERALL_RESULT)"
+          foreach ($r in $i.SelectNodes('//REQUIREMENT')) { foreach ($t in $r.SelectNodes('TEST')) {
+            '{0,-8} {1} (opcional: {2})' -f $t.RESULT.InnerText.Trim(), $t.NAME, $t.OPTIONAL
+            foreach ($s in $t.SelectNodes('MESSAGES/MESSAGE')) { '         ' + $s.TEXT } } }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: certificacion
+          path: informe.xml
+          retention-days: 14

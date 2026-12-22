@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- TallyBridge 2.0 para Windows: WinUI 3 sin paquete MSIX, con el Windows App SDK adentro y compilada a
-       código nativo (no pide instalar nada). El motor va aparte, en tallybridge-motor.exe (core/cmd/motor). -->
+  <!-- TallyBridge 2.0 para Windows: WinUI 3 compilada a código nativo. El motor va aparte, en tallybridge-motor.exe
+       (core/cmd/motor). Se arma de dos formas:
+         - una carpeta suelta, con el Windows App SDK adentro (no pide instalar nada): la de las pruebas;
+         - con -p:Paquete=true, el paquete MSIX de la Microsoft Store (Package.appxmanifest). Ahí el Windows App SDK
+           es una dependencia que instala la Store, y el paquete pesa mucho menos. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <!-- .NET 10 o posterior, nunca 8: su ComWrappers en Native AOT guarda la lista de objetos de WinUI sin candado
@@ -16,7 +19,9 @@
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
+    <WindowsPackageType Condition="'$(Paquete)' == 'true'">MSIX</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(Paquete)' == 'true'">false</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <!-- Compilada a código nativo (Native AOT): nuestro código queda adentro del .exe y no hay ninguna
          DLL nuestra. El Control inteligente de aplicaciones de Windows 11 bloquea una DLL sin firma junto
@@ -34,6 +39,16 @@
     <Copyright>Copyright © 2025 Noctavox</Copyright>
     <Description>TallyBridge</Description>
   </PropertyGroup>
+  <!-- Solo en el paquete: los íconos de la Store, el motor y el audio del IFB. Extras: la carpeta donde quedaron
+       compilados (con la barra al final); tienen que estar antes de armar. -->
+  <ItemGroup>
+    <Content Remove="Assets\Store\**" />
+    <None Remove="Assets\Store\**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Paquete)' == 'true'">
+    <Content Include="Assets\Store\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Extras)*.exe;$(Extras)*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <!-- Los logos de las marcas (los mismos de la 1.5 y de la Mac) y las letras de TallyComm (licencia OFL). -->
   <!-- El ícono de la app y los de la bandeja (windows/iconos/generar.py). -->
   <ItemGroup>
