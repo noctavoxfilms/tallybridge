@@ -238,7 +238,7 @@ async function conApp(dir, tal, SALA, CLAVE) {
 
   await app('sin-entrada', 'PUBLICANDO', 'Desconectada a las', 'El Talent no recibe programa', 'Elegir otra entrada')
   const m = await tal.js(MEDIR(1000)); revisar(m && m.db < -80, 'sin la entrada, el Talent queda en silencio', dB(m))
-  await app('sin-permiso', 'PUBLICANDO', 'micrófono', 'Abrir Ajustes')
+  await app('sin-permiso', 'PUBLICANDO', 'no deja que TallyBridge use', 'Abrir Ajustes')
   await app('con-entrada', 'PUBLICANDO'); await programa('la entrada vuelve y el programa también')
   await app('bandeja', 'Detener IFB')
   await app('se-cae-el-audio'); await espera(1500); revisar(await estado('receiving', 20000), 'el audio se cae y la app lo levanta sola')

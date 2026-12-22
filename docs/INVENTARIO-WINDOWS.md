@@ -5,8 +5,9 @@ contra la app de Windows (`windows/TallyBridge`, rama `v2-nativa`). La especific
 ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que solo existe en macOS.
 
 - La parte A (el motor) es el mismo código en Go en las dos apps: lo que hace el motor cuenta para Windows.
-- La parte C (IFB): el programa del audio (`windows/ifb`) ya captura, mezcla, publica y recibe el Cue, probado en Windows
-  con LiveKit local (22 dic 2026). Falta la app: la columna, los permisos y la bandeja.
+- La parte C (IFB): hecha el 22 dic 2026. El audio va en `tallybridge-ifb.exe` (`windows/ifb`) y la app lo maneja
+  (`Ifb.cs`, `VistaIfb.cs`). Probada con un evento entero automático en la laptop (`pruebas/estudio`, `--app`) y, antes,
+  el audio solo con el servidor real, el Samsung como Talent y Javier como Director.
 - **Probada** quiere decir probada en la laptop de pruebas (Windows 11 Pro 25H2) con la Osee real y TallyComm.
 - **Hecha** quiere decir que el código está pero no se probó en Windows.
 
@@ -14,14 +15,12 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 
 | Marca | Cantidad |
 |---|---|
-| Probada | 25 |
-| Probada, falta la parte del IFB | 4 |
-| Probada a medias (una parte sin probar) | 1 |
-| Hecha (incluye lo que hace el motor) | 71 |
-| Parcial | 6 |
+| Probada | 36 |
+| Probada a medias (una parte sin probar) | 2 |
+| Hecha (incluye lo que hace el motor) | 73 |
+| Parcial | 3 |
 | Falta | 2 |
-| IFB (espera al IFB de Windows) | 8 |
-| No aplica | 14 |
+| No aplica | 15 |
 | **Total** | **131** |
 
 **Sin probar en Windows, aunque el código está:** BUSCAR desde la ventana, cambiar el mapeo de una entrada, las otras
@@ -32,12 +31,9 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 1. **El paquete (PKG-06, PKG-12, PKG-01).** Un MSIX para la Microsoft Store, firmado por Microsoft, para x64 y ARM64.
    Sin firma, el Control inteligente de aplicaciones bloquea la app y el motor. Espera a la cuenta de Partner Center
    de Javier.
-2. **El IFB** (IFBU-01 a 05, ELE-05, ELE-08 y la parte IFB de UI-01/07/08/09/13/16 y ELE-12):
-   - la columna IFB TALENT;
-   - Program-Minus y Cue con el SDK de LiveKit en C++;
-   - el permiso de micrófono;
-   - la fila del IFB y «Detener IFB» en el menú de la bandeja;
-   - la guía del audio.
+2. ~~El IFB~~. **Hecho y probado el 22 dic 2026** en la laptop, con entradas de audio de mentira (la sesión de Windows App
+   no ve las del equipo). **Falta probar sentado frente a la laptop:** una interfaz de audio de verdad elegida desde la
+   app, desenchufarla al aire, «Escuchar» con audífonos y quitar el permiso de micrófono de Windows.
 3. ~~El motor se cae y la ventana no se entera~~ (fuera del inventario). **Hecho y probado en la laptop con la Osee
    real el 22 dic 2026** (volvió en 0,55 s). Si `tallybridge-motor.exe` termina solo:
    - La ventana queda a oscuras con una franja y se abre otro motor, que apaga lo que dejó encendido el anterior y
@@ -58,7 +54,8 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 - **Micrófono (ELE-05, ELE-08).**
   - Sin paquete, depende del interruptor de Windows «Permitir que las aplicaciones de escritorio accedan al micrófono».
   - Con MSIX hace falta la capacidad `microphone`.
-  - Falta definir cuándo se pide y con qué texto.
+  - La app no pregunta nada al abrir: la entrada se abre al elegirla y, si Windows no la deja, la franja ofrece «Abrir
+    Ajustes». Con MSIX, Windows pregunta la primera vez: hay que verlo con el paquete.
 - **Firewall (SWU-21, DSC-14, DSC-16).**
   - Windows no tiene «Red local», pero su Firewall puede preguntar o bloquear cuando el motor escucha por UDP: el
     19522 de AVMatrix y las respuestas de Bonjour del ATEM. Pasa sobre todo en redes marcadas como públicas.
@@ -85,6 +82,8 @@ Siglas de los archivos (en `windows/TallyBridge/`):
 | MW | `MainWindow.xaml.cs` |
 | VT | `VistaTally.cs` |
 | VE | `Ventanas.cs` |
+| VI | `VistaIfb.cs` |
+| IF | `Ifb.cs` |
 | PU | `Puente.cs` |
 | ID | `Idioma.cs` |
 | MO | `Motor.cs` |
@@ -94,26 +93,26 @@ Siglas de los archivos (en `windows/TallyBridge/`):
 | AP | `App.xaml.cs` |
 | CS | `TallyBridge.csproj` |
 
-Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de línea son del 18 dic 2026.
+Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de línea son del 18 dic 2026; las filas del IFB, del 22 dic, van sin número.
 
 | ID | Windows | Dónde | Nota |
 |---|---|---|---|
-| UI-01 | Parcial (IFB) | VT:53-68; MW | Una sola ventana que pasa sola de configurar a operar. Falta la columna IFB. |
+| UI-01 | Probada | VT; VI; MW | Una sola ventana que pasa sola de configurar a operar, con la columna IFB TALENT a la derecha. |
 | UI-02 | Hecha | MW | TALLY blanco y BRIDGE rojo, con la versión al lado. |
 | UI-03 | Probada a medias | BA:47-64; VT:201-212 | Probado el color del ícono de la bandeja. Sin probar: el texto de estado del encabezado TALLY. |
 | UI-04 | Hecha | VT:201-212, 371-379 | Estado como texto (Conectada, Reconectando…, Sin respuesta, Sin switcher, Conectando…). |
 | UI-05 | Probada | VE:445-454 | Idioma en Ajustes (Windows no tiene barra de menús). |
 | UI-06 | Probada | TE:21-76 | Paleta 2.0, Barlow Condensed y Share Tech Mono. |
-| UI-07 | Parcial (IFB) | VT:361-416 | Configurar: última sesión, búsqueda y marcas. Falta el IFB. |
-| UI-08 | Parcial (IFB) | VT:106-137, 371-379 | Encabezado TALLY con su estado. Falta «IFB TALENT». |
-| UI-09 | Probada, falta IFB | VT:103-159, 196-265 | Encabezado, tira y entradas, con la Osee. |
+| UI-07 | Probada a medias | VT; VI | Configurar: última sesión, marcas e IFB, probados. La búsqueda desde la ventana, sin probar. |
+| UI-08 | Probada | VT; VI | Encabezados TALLY e IFB TALENT, cada uno con su estado. |
+| UI-09 | Probada | VT; VI | Encabezado, tira y entradas con la Osee; la columna del IFB al aire con el evento automático. |
 | UI-10 | Probada | PU:159-189 | Aplica cada `status` del motor. |
 | UI-11 | Hecha | VT:381-382 | Error de conectar en naranja y traducido. La franja de Red local es solo de macOS. |
 | UI-12 | Parcial | PU:235-242; VT:90-94, 216 | Destello de 80 ms y franja «El tally no llega». Falta la vuelta animada de 0,2 s. |
-| UI-13 | Probada, falta IFB | MW; VT:281-309 | Corte a 960 px y mínimo 600 × 460. Apilar las dos rutas espera al IFB. |
+| UI-13 | Probada | MW; VT; VI | Bajo 960 px las rutas se apilan, con las franjas fijas arriba. Mínimo 600 × 460. |
 | UI-14 | No aplica | MW | La da el sistema; la marca sirve para arrastrar la ventana. |
 | UI-15 | Hecha | MW; VE:31 | Ctrl+E, Ctrl+Mayús+L y Enter activa el botón principal. Alt+F4 solo oculta. |
-| UI-16 | Probada, falta IFB | VE | Diálogos del evento, la marca y el registro. La guía del audio es del IFB. |
+| UI-16 | Probada | VE; VI | Diálogos del evento, la marca, el registro y la guía del audio. |
 | SWU-01 | Hecha | VE:300-306 | Conectar se habilita con la dirección, sin PROBAR. |
 | SWU-02 | Hecha | VT:411-414 | «¿No aparece? Elige la marca». |
 | SWU-03 | Hecha | VT:531-576; PU:55-64 | Grilla 4 × 2 con logo, nombre y modelos, sin nada elegido. |
@@ -153,18 +152,18 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | TCU-04 | Hecha | VE:130-146 | Guardar deshabilitado sin sala o sin clave. |
 | TCU-05 | Probada | VT:106-137 | Logo, equipo, estado, dirección y Desconectar. |
 | TCU-06 | Probada | PU:353-358 | Desconectar mandó CLEAR OK. |
-| IFBU-01 | IFB | — | Columna IFB TALENT. |
-| IFBU-02 | IFB | — | El motor ya copia la sala y la clave (D-11). |
-| IFBU-03 | IFB | — | En Windows, el SDK de LiveKit en C++. |
-| IFBU-04 | IFB | — | Los textos `ui.ifb*` ya están en el catálogo. |
-| IFBU-05 | IFB | — | Estado, medidores y franjas. |
-| IFBU-06 | IFB | — | Sin IFB no hay qué mantener separado. |
+| IFBU-01 | Probada | VI | Columna IFB TALENT, a la vista también sin switcher. |
+| IFBU-02 | Probada | IF | El motor copia la sala y la clave (D-11): el IFB usa las del evento. |
+| IFBU-03 | No aplica | windows/ifb | Lo reemplaza `tallybridge-ifb.exe`, con el SDK de LiveKit para C++ (1.13.2). |
+| IFBU-04 | Probada | core/i18n | Los textos del catálogo, en español y en inglés. |
+| IFBU-05 | Probada | VI | Estado, medidores con pico, quién escucha, franjas y botones, en todos los estados del evento automático. |
+| IFBU-06 | Hecha | IF | El IFB vive aparte del motor del tally. Desconectar la switcher con el IFB al aire, sin probar. |
 | IFBU-07 | No aplica | — | Aprobado por Javier (SPK-01). |
 | LOGU-01 | Probada | MW | Últimas 2 líneas (1 en vista compacta) y «Registro (n)». |
 | LOGU-02 | Probada | VE:364-402 | Diálogo del registro. |
 | LOGU-03 | Hecha | VE:404-427; PU:214 | Hora, ícono por tipo, texto seleccionable, tope de 500. |
 | LOGU-04 | Probada | ID:149-163 | Las líneas con clave se rearman al cambiar de idioma. |
-| LOGU-05 | Hecha | PU:141, 380-381 | Avisos propios; los del IFB faltan con el IFB. |
+| LOGU-05 | Probada | PU; IF | Avisos propios y los del IFB (quién escucha, Cue, entrada, pausa, evento terminado). |
 | LOGU-06 | Hecha | VE:390-396 | Limpiar. |
 | LOGU-07 | Hecha | PU:141 | «TallyBridge {v} abierto.» |
 | I18N-01 | Probada | ID:26-32, 98-105 | El idioma guardado o, si no hay, el de Windows. |
@@ -185,14 +184,14 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-02 | No aplica | MO | No hay servidor local; el motor es un .exe aparte. |
 | ELE-03 | No aplica | — | No hay ventana de carga. |
 | ELE-04 | No aplica | MW; MO | Sin servidor. Si el motor no abre, pantalla propia con el motivo y «Reintentar», en los dos idiomas; ahí la X cierra la app. |
-| ELE-05 | IFB | — | El micrófono se pediría al elegir la entrada del IFB. |
+| ELE-05 | Hecha | IF; VI | La entrada se abre recién al elegirla. Sin permiso: franja con «Abrir Ajustes» y «Reintentar» (probada con una entrada de mentira; con el permiso de Windows, sin probar). |
 | ELE-06 | Probada | MW; CS | 1200 × 760, mínimo 600 × 460, título e ícono `TallyBridge.ico`. |
 | ELE-07 | Probada | MW | Guarda al mover, al ocultar y al salir; no abre fuera de una pantalla conectada. |
-| ELE-08 | IFB | — | Solo el micrófono, y solo para el IFB. |
+| ELE-08 | Hecha | windows/ifb | Solo el audio, y solo lo abre `tallybridge-ifb.exe`. |
 | ELE-09 | Hecha | VE | Solo tallycomm.com en «Acerca de», en el navegador. |
 | ELE-10 | Probada | MW | Cerrar la ventana la oculta en la bandeja y la primera vez avisa. |
 | ELE-11 | No aplica | — | Dock de la Mac; lo cubren ELE-01 y «Abrir» en la bandeja. |
-| ELE-12 | Probada, falta IFB | BA; MB | Ícono de color, ayuda, sala, tira, Abrir, Desconectar, Ajustes y Salir. Faltan la fila del IFB y «Detener IFB». |
+| ELE-12 | Probada | BA; MB | Ícono de color, ayuda, sala, tira, IFB con su medidor, Abrir, Desconectar, Detener IFB, Ajustes y Salir. |
 | ELE-13 | Probada | MW; MO; BA; core/cmd/motor | Salir con CAM 2 y 4 al aire: «cam2+4 CLEAR → OK». Con el aviso de apagado simulado (WM_ENDSESSION), lo mismo. Sin probar un apagado de verdad. |
 | ELE-14 | Falta | — | No hay aviso de versión. Con la Store, las da la Store. |
 | ELE-15 | Hecha | MW; VE | «Salir» en la bandeja y en Ajustes; «Acerca de» en Ajustes. |

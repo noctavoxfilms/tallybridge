@@ -30,6 +30,24 @@ terminal de administrador. **No desinstalar OpenSSH.Server**: reinstalarlo tarda
 6. `./correr.sh en-sesion.ps1 B64=<script en base64>`: corre un script cualquiera en la sesión de Javier (por SSH no se
    ven las ventanas del escritorio) y muestra lo que escribe.
 
+7. `./sesion.sh`: varias órdenes seguidas en la sesión de Javier, sin abrir un proceso por cada una (alrededor de 1 s
+   en vez de 8). `--escuchar` la abre, `--orden <guion>` manda una y espera su respuesta, `--traer <archivo> <destino>` baja una
+   foto de `%TEMP%` y `--fin` la cierra. Las órdenes usan `ventana.ps1`: `App`, `Textos`, `Ifb`, `Toca '<botón>'`,
+   `Foto '<archivo>'`, `FotoMenu`. Tampoco para escribir claves.
+8. `./correr.sh ifb/abrir-app.ps1 SIM=…`: abre la app para mirar el IFB. `SIM=0`, la configuración de Javier; `SIM=1`, una
+   aparte, con una Osee simulada y entradas de audio de mentira; `SIM=2 URL= SALA= CLAVE=`, el evento del estudio.
+
+**Entradas de audio de mentira:** con `TALLYBRIDGE_IFB_ENTRADAS=<archivo>`, `tallybridge-ifb.exe` lee de ahí sus entradas
+(`id|nombre|canales|bus|micrófono 0/1|nivel en dBFS`, o `denied` / `failed`) y les pone un tono. Se puede cambiar el archivo
+con la app abierta: quitar la línea es desenchufarla.
+
+## Conversiones de tipo con Native AOT
+
+`algo.Presenter is OverlappedPresenter` o `x.Parent is Grid` pueden dar **falso sin avisar** en la app compilada (lo más
+probable: .NET ya soltó su envoltorio del objeto de WinUI y arma otro de un tipo más general). Así, el 22 dic 2026 la ventana no tenía tamaño
+mínimo y el menú de la bandeja salía con barra de título. Guardar siempre la referencia propia (`_marco`, `_cabeza`) en vez
+de convertir lo que devuelve WinUI.
+
 ## La caída del motor
 
 `caida/` prueba sin laptop lo que hace la app si el motor se cierra solo: el código de la app que no usa WinUI
@@ -46,6 +64,7 @@ Javier). Tiene que verse la franja naranja un instante y volver el tally; el reg
 muy seguido, se leen los controles todo el tiempo) y avisa si la ventana deja de contestar. Necesita `simular.exe` en
 `Downloads\TallyBridge-pruebas`: `cd core && GOOS=windows GOARCH=amd64 go build -o simular.exe ./cmd/simular`. Usa una
 configuración aparte: no toca la de Javier ni su sala. Correrlo al cambiar de versión de .NET o del Windows App SDK.
+`GIRO=<segundos>` cambia el tamaño de la ventana solo durante ese rato, y `ANCHO=1000` lo hace sin cruzar los 960 px.
 
 Así se confirmó el congelamiento del 22 dic 2026: con .NET 8 la app se congelaba (una vez sola, y con esta prueba a los
 32 s) dentro de `ComWrappers.DetachNonPromotedObjects`, en una limpieza de memoria. Es de .NET 8 con Native AOT, no de
@@ -61,12 +80,14 @@ mezcla de la Mac portada a C++ (`mezcla.hpp`): si se cambia un valor en un lado,
   de Swift, con el duck, el Cue y el limitador trabajando: diferencia máxima 0,000001.
 - **De punta a punta, sin equipos:** `ifb/prueba.py <tallybridge-ifb> <simular> <livekit-server>` (unos 25 s). LiveKit
   local, TallyComm simulado, y tres copias del programa: el puente, un Talent y un Director. Mira niveles, cortes, que un
-  desconocido no oiga, el duck, el lease, un Talent quitado y devuelto, la caída del servidor y los errores. Corre en
+  desconocido no oiga, el duck, el lease, un Talent quitado y devuelto, la caída del servidor y los errores. `VECES=40`
+  repite el caso de quitar y devolver a un Talent. Corre en
   GitHub (trabajo «ifb») y en la Mac: `cmake -S windows/ifb -B <carpeta> && cmake --build <carpeta>`.
 - **Con el evento real:** `./correr.sh ifb/real.ps1` después de reemplazar `__MODO__`, `__ENTRADA__`, etc. con `sed`. Atiende
   también el Cue: el botón del Director funciona. Hay que correrlo directo por SSH, no con `en-sesion.ps1`: por SSH se ven
   las entradas reales de la laptop (el micrófono Realtek) y en la sesión de Windows App no aparece ninguna.
-- **Un evento completo automático**, con el Samsung como Talent: `pruebas/estudio/README.md`.
+- **Un evento completo automático**, con el Samsung como Talent, o con la app entera en la laptop:
+  `pruebas/estudio/README.md`.
 
 Probado el 22 dic 2026 con el servidor real: un tono desde la laptop a la app 2.2.8 del Samsung, y Javier hablando cinco
 veces desde el Director del iPhone (el programa baja y vuelve, sin cortes). El micrófono de la laptop, solo medido.

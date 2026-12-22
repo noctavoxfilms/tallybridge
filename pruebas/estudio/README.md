@@ -7,11 +7,19 @@ y termina; en el Talent se mide el sonido que llega (nivel, tono, huecos). Unos 
     node estudio.mjs --ifb <tallybridge-ifb>                                      # Talent en el Chrome de la Mac
     node estudio.mjs --ifb <tallybridge-ifb> --talent android --serie <equipo>    # Talent en el Chrome del teléfono
     node estudio.mjs --ifb ./ifb-laptop.sh   --talent android --serie <equipo>    # el audio sale de la laptop con Windows
+    node estudio.mjs --app $PWD/app-laptop.sh                                     # el evento entero con la app de Windows
 
 `--fotos <carpeta>` guarda las pantallas; `--mantener` deja todo abierto. El `tallybridge-ifb` de la Mac se arma con
 `cmake -S windows/ifb -B <carpeta> && cmake --build <carpeta>`. Manda un tono de 440 Hz: el teléfono suena.
 
-No prueba la app instalada (usa el Chrome del teléfono) ni un micrófono de verdad: para eso, `windows/pruebas/ifb/real.ps1`.
+**Con `--app`** (alrededor de un minuto), la app `app20` de la laptop entra a ese evento con una configuración aparte y
+una entrada de audio de mentira: espera el evento, publica sola, Cue, pausa, la entrada que se desenchufa, sin permiso de
+micrófono, la bandeja, el programa del audio que se cae, el fin, un segundo evento y salir al aire. En cada momento se lee
+lo que dice la ventana y se mide lo que oye el Talent. `app-laptop.sh` traduce cada momento a una orden de
+`windows/pruebas/sesion.sh`. La laptop se conecta a la Mac (puertos 3100, 7880 y 7881): eso no necesita el permiso de Red
+local de macOS, que es para las conexiones que salen.
+
+No prueba la app instalada en el teléfono (usa el Chrome del teléfono) ni un micrófono de verdad: para eso, `windows/pruebas/ifb/real.ps1`.
 
 ## El teléfono por Wi-Fi (Samsung Galaxy A13, vinculado el 22 dic 2026)
 
