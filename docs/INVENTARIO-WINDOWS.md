@@ -29,8 +29,8 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 ## Lo que falta, de más a menos importante para un show
 
 1. **El paquete (PKG-06, PKG-12, PKG-01).** Un MSIX para la Microsoft Store, firmado por Microsoft, para x64 y ARM64.
-   Sin firma, el Control inteligente de aplicaciones bloquea la app y el motor. Espera a la cuenta de Partner Center
-   de Javier.
+   Sin firma, el Control inteligente de aplicaciones bloquea la app y el motor. La cuenta de Partner Center
+   y el nombre «TallyBridge» ya están (22 dic 2026); hay que enviar la app antes del 22 mar 2027 o se pierde la reserva.
 2. ~~El IFB~~. **Hecho y probado el 22 dic 2026** en la laptop, con entradas de audio de mentira (la sesión de Windows App
    no ve las del equipo). **Falta probar sentado frente a la laptop:** una interfaz de audio de verdad elegida desde la
    app, desenchufarla al aire, «Escuchar» con audífonos y quitar el permiso de micrófono de Windows.
@@ -65,10 +65,12 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
   - Entonces la 2.0 de la Store dejaría de compartir `tallybridge-config.json` con la 1.5.
   - Verificarlo con el paquete real.
 - **Store (ELE-14).** ¿Puede la Store cerrar la app abierta para actualizarla?
-- **PKG-01.** En Windows no se usa `com.tallycomm.tallybridge`: la identidad la asigna Partner Center. ¿Qué nombre de
-  editor y qué nombre visible?
-- **MAPU-04.** La revisión dice que la fila de una entrada al aire no se tiñe, pero la Mac (`TallyColumn.swift`) y
-  Windows (`VistaTally.cs`) la tiñen. ¿Cuál vale?
+- ~~**PKG-01.** ¿Qué nombre de editor y qué nombre visible?~~ **Resuelto el 22 dic 2026.** Los datos del manifiesto:
+  - `Identity/Name`: `Noctavox.TallyBridge`
+  - `Identity/Publisher`: `CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E`
+  - `PublisherDisplayName`: `Noctavox`
+  - Store ID: `9PDH11J1PG0C`; familia: `Noctavox.TallyBridge_52zwps67ewdh2`
+- ~~**MAPU-04.** ¿Se tiñe la fila de una entrada al aire?~~ **Sí, queda teñida** en las dos apps (22 dic 2026).
 - **MAPU-07.** La revisión dice que «Detectar por nombre» acepta «camara» sin tilde.
   - En las dos apps la expresión es `(?:cam(?:era)?|cámara)[\s\-_#]*(\d+)`.
   - «Camara 1» sin tilde no coincide.
@@ -141,7 +143,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | MAPU-01 | Probada | VT:161-245 | Tira de 8: CAM 2 al aire y CAM 4 en preview. |
 | MAPU-02 | Hecha | VT:147, 155; PU:69 | «Escenas de OBS» o «Entradas», con su ayuda. |
 | MAPU-03 | Hecha | VT:281-309 | Dos columnas, una bajo 960 px. |
-| MAPU-04 | Hecha | VT:255-264, 319-357 | Número, nombre recortado y luz PGM/PVW (ver Dudas). |
+| MAPU-04 | Hecha | VT:255-264, 319-357 | Número, nombre recortado y luz PGM/PVW; la fila se tiñe. |
 | MAPU-05 | Hecha | VT:340-348; PU:360-363 | «Ninguna» y CAM 1 a 8. Cambiar el mapeo no se probó en Windows. |
 | MAPU-06 | Hecha | PU:191-203; VT:288 | Fuentes del evento `scenes`; «Esperando las entradas…». |
 | MAPU-07 | Hecha | VT:148-153; PU:365-382 | Solo OBS. El botón sale aunque no haya escenas (la Mac lo oculta). |
@@ -216,7 +218,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | DSC-19 | Hecha (motor) | core/discover.go | Resultado completo. |
 | DSC-20 | Hecha (motor) | core/discover.go | Solo lectura. |
 | DSC-21 | Hecha (motor) | core/engine.go | Líneas del registro con clave, traducidas. |
-| PKG-01 | Parcial | CS; app.manifest | TallyBridge, Noctavox, 2.0.0. Copyright y Description puestos; falta la identidad de Partner Center. |
+| PKG-01 | Parcial | CS; app.manifest | TallyBridge, Noctavox, 2.0.0. Copyright y Description puestos; falta poner en el paquete la identidad de Partner Center (en Dudas). |
 | PKG-02 | No aplica | — | Solo Mac. |
 | PKG-03 | No aplica | — | Info.plist de Mac (ver Dudas: micrófono). |
 | PKG-04 | No aplica | — | Entitlements de Mac. |
