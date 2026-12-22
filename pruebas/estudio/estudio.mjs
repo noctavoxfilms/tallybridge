@@ -221,6 +221,7 @@ async function conApp(dir, tal, SALA, CLAVE) {
   let cerrada = false; const cerrarApp = async () => { if (!cerrada) { cerrada = true; await app('cerrar') } }; cerrar.push(cerrarApp)
 
   await app('abrir', 'Esperando que empiece el evento')
+  if (fallas.length) throw new Error('la app no abrió lista para el evento: no se sigue')
   await dir.tocar('.ec-start')
   const t = Date.now(); revisar(await estado('receiving', 20000), 'el Director inicia el evento y la app empieza sola a publicar', `${Date.now() - t} ms`)
   await espera(500); if (await tal.js(`document.getElementById('audio-permission').classList.contains('show')`)) await tal.tocar('#return-enable')

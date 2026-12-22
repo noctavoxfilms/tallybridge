@@ -131,6 +131,18 @@ public static class C {
       Clic $e; $out += 'clic en la barra: ' + $e.Current.Name.Replace("`n", ' / ')
       # Foto del menú desde este mismo proceso: otro script le sacaría el foco y el menú se cerraría.
       Start-Sleep -Milliseconds 1200
+      # Un aviso de Windows que oscurece la pantalla (el Firewall, un reinicio pendiente) se come el clic: se pide por mensaje.
+      if (-not (Get-Content "$env:LOCALAPPDATA\TallyBridge\prueba-windows.txt" -Encoding UTF8 -Tail 3 | Where-Object { $_ -match 'menú' })) {
+        Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class M2 {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string s);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+}
+"@
+        [M2]::PostMessage([IntPtr]0xffff, [M2]::RegisterWindowMessage('TallyBridge-MenuBandeja'), [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+        $out += 'EL CLIC NO LLEGÓ a la app (¿un aviso de Windows tapa la pantalla?): menú abierto por mensaje'; Start-Sleep -Milliseconds 1200
+      }
       Add-Type -AssemblyName System.Drawing
       $cm = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'WinUIDesktopWin32WindowClass')
       $menu = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cm) |

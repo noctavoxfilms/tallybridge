@@ -6,6 +6,9 @@
 #                                        Necesita simular.exe en Downloads\TallyBridge-pruebas.
 #   correr.sh ifb/abrir-app.ps1 SIM=2 URL=<http://…> SALA=<sala> CLAVE=<clave de esa sala de prueba>
 #                                        con el TallyComm del estudio automático (pruebas/estudio/estudio.mjs --app)
+# Con SIM=2 PAQUETE=1 abre la app instalada como paquete de la Store (paquete.ps1) en vez de la carpeta suelta. Al paquete
+# no se le pueden pasar variables: la configuración de Javier se aparta (.tallybridge-apartada) y la variable de las
+# entradas se pone en su usuario. Las dos cosas las deshace app-laptop.sh cerrar.
 # Las entradas se cambian con la app abierta: %TEMP%\tb-entradas.txt, una por línea
 # (id|nombre|canales|bus|micrófono 0/1|nivel en dBFS, o denied/failed). Quitar una línea = desenchufarla.
 $ProgressPreference = 'SilentlyContinue'
@@ -17,7 +20,7 @@ usb-2|GoStream Duet USB|2|usb|1|-14
 root-1|CABLE Output (VB-Audio Virtual Cable)|2|root|1|-20
 '@
 [IO.File]::WriteAllText("$env:TEMP\tb-entradas.txt", $lista.Replace("`r", ''), (New-Object Text.UTF8Encoding $false))
-Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb, simular -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force
+Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb, simular -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" -or $_.Path -like '*\Noctavox.TallyBridge.Prueba_*' } | Stop-Process -Force
 Start-Sleep 1
 # Los ajustes de la app (idioma, tamaño, entrada elegida) son siempre los mismos: con SIM=1 o 2 se apartan los de Javier y
 # se empieza con unos limpios. Vuelven a su lugar con SIM=0 o al terminar el estudio (app-laptop.sh cerrar).
@@ -39,7 +42,17 @@ if ('__SIM__' -eq '2') {
   [IO.File]::WriteAllText("$casa\.tallybridge\tallybridge-config.json", '{"config":{"tallyUrl":"__URL__","tallyRoom":"__SALA__","tallyApiKey":"__CLAVE__"},"mapping":{},"history":{}}')
   $antes = "`$env:APPDATA = '$casa'; "
 }
-Set-Content $f ($antes + "`$env:TALLYBRIDGE_IFB_ENTRADAS = `"`$env:TEMP\tb-entradas.txt`"; Start-Process '$d\TallyBridge.exe' -WorkingDirectory '$d'") -Encoding UTF8
+if ('__PAQUETE__' -eq '1') {
+  $c = "$env:APPDATA\.tallybridge"
+  if ((Test-Path $c) -and -not (Test-Path "$c-apartada")) { Rename-Item $c '.tallybridge-apartada' }
+  # Lo que la copia de prueba creó alguna vez en su carpeta propia tapa lo de AppData: se empieza sin eso.
+  $propia = "$env:LOCALAPPDATA\Packages\$((Get-AppxPackage Noctavox.TallyBridge.Prueba).PackageFamilyName)\LocalCache"
+  Remove-Item "$propia\Roaming\.tallybridge", "$propia\Local\TallyBridge" -Recurse -Force -ErrorAction SilentlyContinue
+  Copy-Item "$casa\.tallybridge" $env:APPDATA -Recurse -Force
+  [Environment]::SetEnvironmentVariable('TALLYBRIDGE_IFB_ENTRADAS', "$env:TEMP\tb-entradas.txt", 'User')
+  Set-Content $f "Start-Process explorer.exe 'shell:AppsFolder\$((Get-AppxPackage Noctavox.TallyBridge.Prueba).PackageFamilyName)!App'" -Encoding UTF8
+}
+else { Set-Content $f ($antes + "`$env:TALLYBRIDGE_IFB_ENTRADAS = `"`$env:TEMP\tb-entradas.txt`"; Start-Process '$d\TallyBridge.exe' -WorkingDirectory '$d'") -Encoding UTF8 }
 $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$f`""
 $q = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive
 Register-ScheduledTask -TaskName 'TallyBridge-pruebas-ifb' -Action $a -Principal $q -Force | Out-Null

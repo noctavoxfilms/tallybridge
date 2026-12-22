@@ -1,10 +1,11 @@
 #!/bin/zsh
 # Lo que hace la app de la laptop en cada momento del evento (estudio.mjs --app ./app-laptop.sh). Escribe los textos de la
 # columna del IFB; con FOTOS=<carpeta>, guarda además la foto de la ventana. La app se instala antes en Downloads\\TallyBridge-pruebas\\app20.
+# PAQUETE=1: con la app instalada como paquete de la Store (windows/pruebas/paquete.ps1).
 cd ${0:A:h}/../../windows/pruebas
 m=$1; t=$(mktemp); foto="tb-estudio-$m.png"
 case $m in
-  abrir) ./correr.sh ifb/abrir-app.ps1 SIM=2 URL=$URL SALA=$SALA CLAVE=$CLAVE >/dev/null; ./sesion.sh --escuchar; print -r -- "Toca 'Audio de programa*'; Start-Sleep -Milliseconds 900; FotoMenu 'tb-entradas.png'; Toca 'Consola USB*1-2*'; Start-Sleep -Milliseconds 600; Toca 'Iniciar IFB'; Start-Sleep 2" > $t ;;
+  abrir) ./correr.sh ifb/abrir-app.ps1 SIM=2 URL=$URL SALA=$SALA CLAVE=$CLAVE PAQUETE=${PAQUETE:-0} >/dev/null; ./sesion.sh --escuchar; print -r -- "Toca 'Audio de programa*'; Start-Sleep -Milliseconds 900; FotoMenu 'tb-entradas.png'; Toca 'Consola USB*1-2*'; Start-Sleep -Milliseconds 600; Toca 'Iniciar IFB'; Start-Sleep 2" > $t ;;
   aire) print -r -- "Toca 'Escuchar'; Start-Sleep 1" > $t ;;
   cue) print -r -- "for (\$i = 0; \$i -lt 20; \$i++) { if ((Ifb) -match 'bajado') { break } }" > $t ;;
   sin-entrada) cat > $t <<'PS'
@@ -19,14 +20,14 @@ PS
   oculta) cat > $t <<'PS'
 $e = "$env:TEMP\tb-entradas.txt"; Toca 'Close'; Start-Sleep -Milliseconds 600
 [IO.File]::WriteAllText($e, (([IO.File]::ReadAllText($e) -split "`n" | Where-Object { $_ -notlike 'usb-1*' }) -join "`n")); Aviso 'IFB TALENT' 6
-Copy-Item "$env:TEMP\tb-entradas-todas.txt" $e -Force; Start-Process "$base\app20\TallyBridge.exe"; Start-Sleep -Milliseconds 1500
+Copy-Item "$env:TEMP\tb-entradas-todas.txt" $e -Force; $q = Get-AppxPackage Noctavox.TallyBridge.Prueba; if ([Environment]::GetEnvironmentVariable('TALLYBRIDGE_IFB_ENTRADAS', 'User')) { Start-Process explorer.exe "shell:AppsFolder\$($q.PackageFamilyName)!App" } else { Start-Process "$base\app20\TallyBridge.exe" }; Start-Sleep -Milliseconds 1500
 PS
   ;;
   otra-vez) print -r -- "Toca 'Iniciar IFB'; Start-Sleep 3" > $t ;;
   con-entrada) print -r -- 'Copy-Item "$env:TEMP\tb-entradas-todas.txt" "$env:TEMP\tb-entradas.txt" -Force; Start-Sleep -Milliseconds 1500' > $t ;;
-  se-cae-el-audio) print -r -- 'Get-Process tallybridge-ifb | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force; Start-Sleep -Milliseconds 400' > $t ;;
+  se-cae-el-audio) print -r -- 'Get-Process tallybridge-ifb | Where-Object { $_.Path -like "$base*" -or $_.Path -like "*\Noctavox.TallyBridge.Prueba_*" } | Stop-Process -Force; Start-Sleep -Milliseconds 400' > $t ;;
   bandeja) ./correr.sh ui.ps1 "ACCION=bandeja:TallyBridge=Detener IFB"; [[ -n $FOTOS ]] && ./sesion.sh --traer tb-menu.png $FOTOS/app-bandeja.png; exit 0 ;;
-  cerrar) print -r -- 'Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force; Remove-Item "$base\casa-estudio" -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path "$base\ajustes-de-javier.txt") { Move-Item "$base\ajustes-de-javier.txt" "$env:LOCALAPPDATA\TallyBridge\ajustes.txt" -Force }' > $t; ./sesion.sh --orden $t; ./sesion.sh --fin; rm -f $t; exit 0 ;;
+  cerrar) print -r -- 'Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" -or $_.Path -like "*\Noctavox.TallyBridge.Prueba_*" } | Stop-Process -Force; Remove-Item "$base\casa-estudio" -Recurse -Force -ErrorAction SilentlyContinue; $c = "$env:APPDATA\.tallybridge"; if (Test-Path "$c-apartada") { Remove-Item $c -Recurse -Force -ErrorAction SilentlyContinue; Rename-Item "$c-apartada" ".tallybridge" }; [Environment]::SetEnvironmentVariable("TALLYBRIDGE_IFB_ENTRADAS", $null, "User"); if (Test-Path "$base\ajustes-de-javier.txt") { Move-Item "$base\ajustes-de-javier.txt" "$env:LOCALAPPDATA\TallyBridge\ajustes.txt" -Force }' > $t; ./sesion.sh --orden $t; ./sesion.sh --fin; rm -f $t; exit 0 ;;
 esac
 print -r -- "Foto '$foto'; Ifb" >> $t
 ./sesion.sh --orden $t; rm -f $t

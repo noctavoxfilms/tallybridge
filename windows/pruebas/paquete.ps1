@@ -2,6 +2,7 @@
 # (Noctavox.TallyBridge.Prueba): Windows 11 la instala con -AllowUnsigned desde una sesión de administrador (la de SSH lo
 # es), sin certificados, sin modo de desarrollador y sin tocar la que después se instale desde la Store.
 #   correr.sh paquete.ps1 HACER=instalar   Downloads\TallyBridge-pruebas\paquete\*.msix, y lo que creó en Windows
+#   correr.sh paquete.ps1 HACER=actualizar lo mismo, encima de la instalada (versión mayor), como hace la Store
 #   correr.sh paquete.ps1 HACER=abrir      la abre en la sesión de Javier, como desde el menú Inicio
 #   correr.sh paquete.ps1 HACER=ver        procesos, dónde quedaron la configuración y el registro, permiso del micrófono
 #   correr.sh paquete.ps1 HACER=quitar     la desinstala
@@ -28,13 +29,14 @@ function Ver {
   foreach ($r in "$c\Local\TallyBridge\prueba-windows.txt", "$env:LOCALAPPDATA\TallyBridge\prueba-windows.txt") { if (Test-Path $r) { $r; Get-Content $r -Encoding UTF8 -Tail 14; break } }
 }
 switch ('__HACER__') {
-  'instalar' {
+  # «actualizar» lo pone encima del instalado (tiene que ser de una versión mayor), como hace la Store.
+  { $_ -in 'instalar', 'actualizar' } {
     # Windows no instala paquetes desde una sesión de red (0x80070005, «Failed to initialize PLM»): se hace en la de Javier.
     $f = "$env:TEMP\tb-instalar.ps1"; $s = "$env:TEMP\tb-instalar.txt"
     Remove-Item $s -ErrorAction SilentlyContinue
     Set-Content $f -Encoding UTF8 @"
 `$ProgressPreference = 'SilentlyContinue'
-`$r = try { Get-AppxPackage $nombre | Remove-AppxPackage; Add-AppxPackage '$base\TallyBridge-prueba-x64.msix' -AllowUnsigned -ErrorAction Stop; 'bien' } catch { `$_.Exception.Message }
+`$r = try { if ('__HACER__' -eq 'instalar') { Get-AppxPackage $nombre | Remove-AppxPackage }; Add-AppxPackage '$base\TallyBridge-prueba-x64.msix' -AllowUnsigned -ErrorAction Stop; 'bien' } catch { `$_.Exception.Message }
 Set-Content '$s' `$r -Encoding UTF8
 "@
     $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$f`""
@@ -48,8 +50,8 @@ Set-Content '$s' `$r -Encoding UTF8
     $p = Paquete
     "instalada: $($p.PackageFullName)"
     'reglas del Firewall:'
-    $rs = Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*TallyBridge*' -or $_.Name -like "*$nombre*" -or $_.Owner -and $_.PackageFamilyName -eq $p.PackageFamilyName }
-    foreach ($r in $rs) { $q = $r | Get-NetFirewallPortFilter; $g = $r | Get-NetFirewallApplicationFilter; if ($g.Program -like "*WindowsApps*") { '  {0} | {1} | {2} | {3} {4} | {5} | {6}' -f $r.DisplayName, $r.Direction, $r.Action, $q.Protocol, $q.LocalPort, $r.Profile, $g.Program } }
+    (New-Object -ComObject HNetCfg.FwPolicy2).Rules | Where-Object { $_.ApplicationName -like "*WindowsApps*$nombre*" } |
+      ForEach-Object { '  {0} | {1} | {2} | puertos {3}' -f ($_.ApplicationName -replace '.*WindowsApps.', ''), $(if ($_.Action) { 'permite' } else { 'BLOQUEA' }), $(if ($_.Protocol -eq 17) { 'UDP' } else { 'TCP' }), $_.LocalPorts }
   }
   'abrir' {
     $a = New-ScheduledTaskAction -Execute 'explorer.exe' -Argument "shell:AppsFolder\$((Paquete).PackageFamilyName)!App"
