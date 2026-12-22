@@ -15,7 +15,7 @@ PS
   con-entrada) print -r -- 'Copy-Item "$env:TEMP\tb-entradas-todas.txt" "$env:TEMP\tb-entradas.txt" -Force; Start-Sleep -Milliseconds 1500' > $t ;;
   se-cae-el-audio) print -r -- 'Get-Process tallybridge-ifb | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force; Start-Sleep -Milliseconds 400' > $t ;;
   bandeja) ./correr.sh ui.ps1 "ACCION=bandeja:TallyBridge"; [[ -n $FOTOS ]] && ./sesion.sh --traer tb-menu.png $FOTOS/app-bandeja.png; exit 0 ;;
-  cerrar) print -r -- 'Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force; Remove-Item "$base\casa-estudio" -Recurse -Force' > $t; ./sesion.sh --orden $t; ./sesion.sh --fin; rm -f $t; exit 0 ;;
+  cerrar) print -r -- 'Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force; Remove-Item "$base\casa-estudio" -Recurse -Force -ErrorAction SilentlyContinue' > $t; ./sesion.sh --orden $t; ./sesion.sh --fin; rm -f $t; exit 0 ;;
 esac
 print -r -- "Foto '$foto'; Ifb" >> $t
 ./sesion.sh --orden $t; rm -f $t

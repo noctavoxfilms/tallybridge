@@ -7,7 +7,7 @@
 #   sesion.sh --traer <archivo> <destino>  copia una foto de %TEMP% de la laptop
 aqui=${0:A:h}; H=javie@192.168.0.170; T=AppData/Local/Temp
 K=(-i ~/.ssh/id_ed25519_windows_pruebas -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o LogLevel=ERROR
-   -o ControlMaster=auto -o ControlPath=~/.ssh/tb-prueba -o ControlPersist=60)
+   -o ControlPath=~/.ssh/tb-prueba)
 armar() { # <guion> <salida> [VAR=valor…]
   python3 - "$aqui" "$@" <<'PY'
 import base64, sys
@@ -20,15 +20,17 @@ PY
 }
 case $1 in
   --traer) exec scp -q "${K[@]}" "$H:$T/$2" "$3" ;;
-  --escuchar) t=$(mktemp); armar "$aqui/escucha.ps1" "$t"
+  --escuchar) # Una sola conexión para todas las órdenes, con las salidas cerradas (si no, retiene las de quien llama).
+    ssh "${K[@]}" -O check $H 2>/dev/null || ssh "${K[@]}" -fNM -o ControlPersist=300 $H </dev/null >/dev/null 2>&1
+    t=$(mktemp); armar "$aqui/escucha.ps1" "$t"
     # en-sesion espera a que el guion termine: queda en segundo plano hasta «fin».
-    { "$aqui/correr.sh" "$t" >/dev/null 2>&1; rm -f "$t"; } &!
+    { "$aqui/correr.sh" "$t"; rm -f "$t"; } </dev/null >/dev/null 2>&1 &!
     for i in {1..60}; do sleep 0.3; ssh "${K[@]}" $H 'if exist %TEMP%\tb-escucha-lista.txt (exit 0) else (exit 1)' && break; done ;;
-  --orden) print -rn -- $'\ufeff' | cat - "$2" > "$2.bom"
-    scp -q "${K[@]}" "$2.bom" "$H:$T/tb-orden.tmp"; rm -f "$2.bom"; r=$(mktemp)
+  --orden) n=$RANDOM$RANDOM; r=$(mktemp) # la respuesta lleva el número de la orden: una vieja no se confunde con esta
+    { print -rn -- $'\ufeff'; print -r -- "# $n"; cat "$2"; } > "$r"; scp -q "${K[@]}" "$r" "$H:$T/tb-orden.tmp"
     ssh "${K[@]}" $H 'move /y %TEMP%\tb-orden.tmp %TEMP%\tb-orden.ps1 >nul'
-    for i in {1..150}; do ssh "${K[@]}" $H 'if exist %TEMP%\tb-respuesta.txt (type %TEMP%\tb-respuesta.txt & del %TEMP%\tb-respuesta.txt) else (exit 1)' > "$r" && break; sleep 0.1; done
-    cat "$r"; rm -f "$r" ;;
+    for i in {1..150}; do scp -q "${K[@]}" "$H:$T/tb-respuesta-$n.txt" "$r" 2>/dev/null && { cat "$r"; ssh "${K[@]}" $H "del %TEMP%\\tb-respuesta-$n.txt"; rm -f "$r"; exit 0; }; sleep 0.1; done
+    rm -f "$r"; echo 'la sesión no contestó' >&2; exit 1 ;;
   --fin) t=$(mktemp); echo fin > "$t"; scp -q "${K[@]}" "$t" "$H:$T/tb-orden.ps1"; rm -f "$t"; ssh "${K[@]}" -O exit $H 2>/dev/null ;;
   *) f=$1; shift; t=$(mktemp); armar "$f" "$t" "$@"; "$aqui/correr.sh" "$t"; rm -f "$t" ;;
 esac
