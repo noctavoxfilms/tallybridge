@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: core/go.sum
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
       - name: Armar
         shell: pwsh
         run: |
@@ -70,7 +70,7 @@ jobs:
           cache-dependency-path: core/go.sum
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
       - uses: microsoft/setup-msbuild@v2
 
       - name: Motor (tallybridge-motor.exe)

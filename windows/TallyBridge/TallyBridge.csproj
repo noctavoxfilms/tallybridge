@@ -3,7 +3,10 @@
        código nativo (no pide instalar nada). El motor va aparte, en tallybridge-motor.exe (core/cmd/motor). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <!-- .NET 10 o posterior, nunca 8: su ComWrappers en Native AOT guarda la lista de objetos de WinUI sin candado
+         (el finalizador la cambia mientras la ventana la usa) y la app se congela en una limpieza de memoria.
+         Visto en la laptop el 22 dic 2026 (ComWrappers.DetachNonPromotedObjects). Desde .NET 9 lleva candado. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>TallyBridge</RootNamespace>
     <AssemblyName>TallyBridge</AssemblyName>
