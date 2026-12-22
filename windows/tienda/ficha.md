@@ -7,13 +7,30 @@ Borrador (22 dic 2026). **No se envía a revisión sin el visto bueno de Javier.
 |---|---|
 | Producto | TallyBridge, Store ID `9PDH11J1PG0C` |
 | Precio | Gratis, sin compras dentro de la app |
-| Categoría | Herramientas multimedia / producción (elegir la más cercana en Partner Center) |
+| Categoría | Diseño multimedia, «Producción de fotos y vídeos» |
 | Mercados | Todos |
 | Sitio web | https://tallycomm.com/bridge |
 | Privacidad | https://tallycomm.com/privacy |
 | Soporte | hello@tallycomm.com |
 | Sistema | Windows 10 versión 2004 (19041) o posterior, x64 |
 | Fecha límite del nombre | 22 mar 2027 |
+
+## Estado del borrador en Partner Center (22 dic 2026)
+
+| Sección | Estado |
+|---|---|
+| Precios y disponibilidad | Completa: gratis, todos los mercados |
+| Propiedades | Completa |
+| Descripciones | Completas: inglés (Estados Unidos), español (España) y español (México), con 4 capturas cada una |
+| Opciones de envío | Guardadas: no se publica hasta apretar «Publicar ahora», aunque Microsoft lo apruebe |
+| Notas para el revisor | Guardadas, sin credenciales («Información adicional sobre pruebas») |
+| Paquetes | **Falta** subir el `.msix` y marcar solo «Windows 10/11 Desktop» |
+| Clasificación por edades | **Falta** (la responde Javier) |
+| Credenciales del evento de prueba | **Faltan** (Javier, el día del envío) |
+
+Al llenar una descripción: las palabras clave no se guardan si son lo último que se tocó (cambiar otro campo después, y
+recién ahí guardar), y una que coincide con el principio de una sugerencia se borra al apretar Enter. Por eso la de México
+lleva «tally light» en lugar de «tally».
 
 ## Español
 
@@ -85,11 +102,11 @@ TallyBridge is not affiliated with the manufacturers listed. Their names and log
 
 ## Para el revisor de Microsoft (en inglés)
 
-**Notes for certification.** La sala y la clave del evento de prueba se crean el día del envío y las pega Javier en Partner
-Center; no van en este archivo (el repositorio es público). TallyComm borra los eventos que llevan 30 días sin cambios.
+**Notes for certification.** La sala y la clave del evento de prueba se crean el día del envío y las pone Javier en
+Partner Center, en la tabla «Credenciales» y no en la nota; no van en este archivo (el repositorio es público). TallyComm borra los eventos que llevan 30 días sin cambios.
 
 > TallyBridge is a companion app for TallyComm (tallycomm.com). No sign-in is needed. To test it:
-> 1. Open the event window, enter the room and key below.
+> 1. Open the event window and enter the room and key listed under Credentials.
 > 2. Pick OBS Studio (free, obsproject.com) with its WebSocket server enabled in Tools > WebSocket Server Settings, or any
 >    supported switcher on the same network. Assign an input to camera 1 and connect.
 > 3. Switch scenes in OBS: the camera tile turns red in TallyBridge.
@@ -119,5 +136,5 @@ local y entradas de audio de mentira. Se vuelven a sacar en un minuto con
 - El paquete: artefacto `TallyBridge-Store-x64` de la última corrida en verde. La certificación de Microsoft corre sola después
   (trabajo «certificacion»). La marca «Blocked executables» es opcional: solo cuenta para el modo S de Windows.
 - Subir la versión (`TallyBridge.csproj` y `Package.appxmanifest`) si ya se envió esa misma.
-- Crear el evento de prueba para el revisor y pegar sala y clave en Partner Center (lo hace Javier).
-- El cuestionario de edades y el precio se llenan en Partner Center.
+- Crear el evento de prueba para el revisor y poner sala y clave en «Credenciales» (lo hace Javier).
+- Lo que falta del borrador está arriba, en «Estado del borrador».
