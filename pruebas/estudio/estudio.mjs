@@ -51,7 +51,7 @@ async function servidores() {
     tier: 'pro', trialStartedAt: null, monthlyMinutesCap: null, currentMonthMinutesUsed: 0, currentMonthStartedAt: ahora, createdAt: ahora, lastLoginAt: ahora } }))
   fs.writeFileSync(path.join(d, 'account-sessions.json'), JSON.stringify({ [cuenta]: { type: 'session', accountId: 'prueba', createdAt: ahora, expiresAt: ahora + 864e5 } }))
   abrir('livekit', 'livekit-server', ['--dev', '--bind', '0.0.0.0', '--node-ip', IP])
-  abrir('tallycomm', process.execPath, ['index.js'], { cwd: d, env: { PATH: process.env.PATH, HOME: TMP, PORT: String(PUERTO),
+  abrir('tallycomm', process.execPath, ['index.js'], { cwd: d, env: { PATH: process.env.PATH, HOME: TMP, PORT: String(PUERTO), HOST: '::',
     LIVEKIT_API_KEY: 'devkey', LIVEKIT_API_SECRET: 'secret', LIVEKIT_URL: `ws://${IP}:${LK}` } })
   await hasta(async () => (await fetch(`${WEB}/health`)).ok && (await fetch(`http://${IP}:${LK}`)).ok) ?? (() => { throw new Error('no abrieron los servidores: ' + TMP) })()
   return cuenta
