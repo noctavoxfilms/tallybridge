@@ -238,13 +238,20 @@ async function conApp(dir, tal, SALA, CLAVE) {
 
   await app('sin-entrada', 'PUBLICANDO', 'Desconectada a las', 'El Talent no recibe programa', 'Elegir otra entrada')
   const m = await tal.js(MEDIR(1000)); revisar(m && m.db < -80, 'sin la entrada, el Talent queda en silencio', dB(m))
+  await app('sin-permiso', 'PUBLICANDO', 'micrófono', 'Abrir Ajustes')
   await app('con-entrada', 'PUBLICANDO'); await programa('la entrada vuelve y el programa también')
   await app('bandeja', 'Detener IFB')
   await app('se-cae-el-audio'); await espera(1500); revisar(await estado('receiving', 20000), 'el audio se cae y la app lo levanta sola')
   await espera(1500); await programa('y vuelve a sonar')
 
   await dir.tocar('.ec-end'); revisar(await estado('waiting-connection'), 'termina el evento'); await espera(1500)
-  await app('fin', 'El evento terminó'); await cerrarApp()
+  await app('fin', 'El evento terminó')
+
+  await hasta(() => dir.donde('.ec-start'), 8000); await dir.tocar('.ec-start'); await app('de-nuevo')
+  revisar(await estado('receiving', 20000), 'otro evento: se inicia el IFB de nuevo')
+  await hasta(() => dir.js('ifbBridgeReady')); await app('salir', 'cerrada')
+  revisar(await estado('waiting-source', 8000), 'se sale de la app al aire y el Talent lo ve', await tal.texto('#tal-state'))
+  revisar(await hasta(() => dir.js('!ifbBridgeReady'), 8000), 'y el Director ya no puede dar Cue'); await cerrarApp()
 }
 
 let error = null

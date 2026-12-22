@@ -397,8 +397,10 @@ public sealed class Ifb
     /// Al aire y sin entrada: qué franja va.
     private void FallaDeEntrada()
     {
-        if (Eleccion is not { } e || Problema?.Falla is FallaIfb.EntradaPerdida or FallaIfb.SinPermiso) return;
         var permiso = _errorEntrada == "denied";
+        // Si quitan el permiso con la entrada abierta, primero se corta (perdida) y al reabrirla dice por qué: la
+        // franja pasa a la del permiso, que ofrece abrir los Ajustes.
+        if (Eleccion is not { } e || Problema?.Falla == FallaIfb.SinPermiso || Problema?.Falla == FallaIfb.EntradaPerdida && !permiso) return;
         Problema = new(permiso ? FallaIfb.SinPermiso : FallaIfb.EntradaPerdida, DateTime.Now);
         _p.AgregarLocal(permiso ? "logIfbMicDenied" : "logIfbInputLost", "warn", ("input", e.Nombre));
     }
