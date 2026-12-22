@@ -29,6 +29,7 @@ internal sealed class MenuBandeja
     private string _firma = "";
     private double _alto;
     private Medidor? _barraIfb;
+    private Button? _primero;
     private bool _destruyendo;
     private DateTime _abierto = DateTime.MinValue;
     private bool _reactivado;
@@ -75,14 +76,14 @@ internal sealed class MenuBandeja
         };
         var aw = _w.AppWindow;
         aw.IsShownInSwitchers = false;
-        if (aw.Presenter is OverlappedPresenter op)
-        {
-            op.SetBorderAndTitleBar(true, false);
-            op.IsResizable = false;
-            op.IsMaximizable = false;
-            op.IsMinimizable = false;
-            op.IsAlwaysOnTop = true;
-        }
+        // Creado acá y no convertido de aw.Presenter: ver MainWindow._marco.
+        var marco = OverlappedPresenter.Create();
+        marco.SetBorderAndTitleBar(true, false);
+        marco.IsResizable = false;
+        marco.IsMaximizable = false;
+        marco.IsMinimizable = false;
+        marco.IsAlwaysOnTop = true;
+        aw.SetPresenter(marco);
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_w);
         unsafe
         {
@@ -149,8 +150,7 @@ internal sealed class MenuBandeja
         var alFrente = Nativo.SetForegroundWindow(_hwnd);
         Prueba.Anotar($"menú mostrado (al frente: {alFrente}); al frente {Nativo.ClaseAlFrente()}");
         // El primer elemento con el foco: Enter abre TallyBridge y las flechas recorren el menú.
-        if (_raiz!.Children.OfType<StackPanel>().LastOrDefault()?.Children.OfType<Button>().FirstOrDefault() is { } b)
-            b.Focus(FocusState.Programmatic);
+        _primero?.Focus(FocusState.Programmatic);
         Prueba.Anotar("menú de la bandeja abierto");
         CambioVisible?.Invoke(true);
     }
@@ -259,7 +259,8 @@ internal sealed class MenuBandeja
 
         // Lo de siempre.
         var lista = new StackPanel();
-        lista.Children.Add(Elemento(L.T("ui.openApp"), () => { Cerrar(); _abrir(); }));
+        _primero = Elemento(L.T("ui.openApp"), () => { Cerrar(); _abrir(); });
+        lista.Children.Add(_primero);
         if (_ifb.Encendido) lista.Children.Add(Elemento(L.T("ui.ifbStop"), () => { Cerrar(); _ifb.Detener(); }));
         if (_p.Operando) lista.Children.Add(Elemento(L.T("ui.disconnectSwitcher"), () => { Cerrar(); _p.Desconectar(); }));
         lista.Children.Add(Elemento(L.T("ui.settingsMenu"), () => { Cerrar(); _ajustes(); }));

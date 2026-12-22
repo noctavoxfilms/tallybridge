@@ -131,11 +131,9 @@ public sealed partial class MainWindow : Window
         var alto = Math.Min((int)(760 * escala), (int)(area.Height * 0.94));
         var lugar = new RectInt32(area.X + (area.Width - ancho) / 2, area.Y + (area.Height - alto) / 2, ancho, alto);
         AppWindow.MoveAndResize(LugarGuardado(escala) ?? lugar);
-        if (AppWindow.Presenter is OverlappedPresenter op)
-        {
-            op.PreferredMinimumWidth = (int)(600 * escala);
-            op.PreferredMinimumHeight = (int)(460 * escala);
-        }
+        _marco.PreferredMinimumWidth = (int)(600 * escala);
+        _marco.PreferredMinimumHeight = (int)(460 * escala);
+        AppWindow.SetPresenter(_marco);
 
         // Recuerda tamaño y posición (ELE-07): al mover o cambiar el tamaño (400 ms después), al ocultar y al salir.
         _guardarLugar = DispatcherQueue.CreateTimer();
@@ -150,6 +148,10 @@ public sealed partial class MainWindow : Window
     }
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _guardarLugar;
+
+    /// Lo que maneja el marco de la ventana (mínimo, minimizada, maximizada). Se crea acá: compilada con Native AOT,
+    /// «AppWindow.Presenter is OverlappedPresenter» da falso, y sin aviso no había mínimo ni se sabía si estaba minimizada.
+    private readonly OverlappedPresenter _marco = OverlappedPresenter.Create();
 
     /// El tamaño y la posición de la última vez, si todavía caen en alguna pantalla conectada (si se desconectó
     /// un monitor, la ventana no abre fuera de la vista). Nunca más grande que esa pantalla ni más chica que el mínimo.
@@ -181,7 +183,7 @@ public sealed partial class MainWindow : Window
     private void GuardarLugar()
     {
         if (!AppWindow.IsVisible) return;
-        if (AppWindow.Presenter is OverlappedPresenter op && op.State != OverlappedPresenterState.Restored) return;
+        if (_marco.State != OverlappedPresenterState.Restored) return;
         var p = AppWindow.Position;
         var t = AppWindow.Size;
         if (t.Width <= 0 || t.Height <= 0) return;
@@ -378,7 +380,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// La ventana está a la vista: los medidores se mueven y se abre la entrada elegida aunque el IFB esté apagado.
-    private bool SeVe => AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+    private bool SeVe => AppWindow.IsVisible && _marco.State != OverlappedPresenterState.Minimized;
 
     /// Al salir: el audio sale de sus salas y el motor apaga las cámaras que encendió TallyBridge (ELE-13), a la vez.
     private void CerrarProgramas()
@@ -466,7 +468,7 @@ public sealed partial class MainWindow : Window
     private void Mostrar()
     {
         if (_saliendo) return;
-        if (AppWindow.Presenter is OverlappedPresenter op && op.State == OverlappedPresenterState.Minimized) op.Restore();
+        if (_marco.State == OverlappedPresenterState.Minimized) _marco.Restore();
         AppWindow.Show();
         Activate();
         Nativo.SetForegroundWindow(_hwnd);

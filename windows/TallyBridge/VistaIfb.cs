@@ -39,6 +39,7 @@ public sealed class VistaIfb
     private StackPanel _cue = null!, _escuchas = null!, _apagado = null!;
     private CheckBox _auto = null!;
     private Medidor _barraPrograma = null!, _barraCue = null!;
+    private Grid? _cabeza;
     private Flyout? _menu;
     private StackPanel? _opciones;
     private bool _armada;
@@ -76,7 +77,8 @@ public sealed class VistaIfb
         var titulo = TB.TextoTitulo("IFB TALENT", 26, TB.Peso.ExtraBold, null, 1);
         titulo.VerticalAlignment = VerticalAlignment.Center;
         cabeza.Children.Add(titulo);
-        if (_estado.Parent is Grid antes) antes.Children.Remove(_estado);
+        _cabeza?.Children.Remove(_estado); // un control tiene un solo lugar
+        _cabeza = cabeza;
         Grid.SetColumn(_estado, 1);
         cabeza.Children.Add(_estado);
         Contenido.Children.Add(cabeza);
