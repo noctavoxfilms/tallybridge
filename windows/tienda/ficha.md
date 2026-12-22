@@ -22,9 +22,9 @@ Borrador (22 dic 2026). **No se envía a revisión sin el visto bueno de Javier.
 | Precios y disponibilidad | Completa: gratis, todos los mercados |
 | Propiedades | Completa |
 | Descripciones | Completas: inglés (Estados Unidos), español (España) y español (México), con 4 capturas cada una |
-| Opciones de envío | Guardadas: no se publica hasta apretar «Publicar ahora», aunque Microsoft lo apruebe |
+| Opciones de envío | Completas: no se publica hasta apretar «Publicar ahora», aunque Microsoft lo apruebe; con la justificación de `runFullTrust` |
 | Notas para el revisor | Guardadas, sin credenciales («Información adicional sobre pruebas») |
-| Paquetes | **Falta** subir el `.msix` y marcar solo «Windows 10/11 Desktop» |
+| Paquetes | Completa: `TallyBridge-Store-x64.msix` 2.0.0.0 (CI 51154927142, commit `97b9a9a`, md5 `34d40cbf3d69ea7be8a450a2e8352717`), validado; solo «Windows 10/11 Desktop» |
 | Clasificación por edades | **Falta** (la responde Javier) |
 | Credenciales del evento de prueba | **Faltan** (Javier, el día del envío) |
 
