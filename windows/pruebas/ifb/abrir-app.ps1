@@ -4,6 +4,8 @@
 #   correr.sh ifb/abrir-app.ps1 SIM=1    con una Osee y un TallyComm simulados, y una configuración aparte: para ver el
 #                                        evento sin empezar y las fallas. No hay LiveKit: el retorno nunca llega a salir.
 #                                        Necesita simular.exe en Downloads\TallyBridge-pruebas.
+#   correr.sh ifb/abrir-app.ps1 SIM=2 URL=<http://…> SALA=<sala> CLAVE=<clave de esa sala de prueba>
+#                                        con el TallyComm del estudio automático (pruebas/estudio/estudio.mjs --app)
 # Las entradas se cambian con la app abierta: %TEMP%\tb-entradas.txt, una por línea
 # (id|nombre|canales|bus|micrófono 0/1|nivel en dBFS, o denied/failed). Quitar una línea = desenchufarla.
 $ProgressPreference = 'SilentlyContinue'
@@ -23,6 +25,11 @@ if ('__SIM__' -eq '1') {
   $casa = "$base\casa-ifb"; New-Item -ItemType Directory "$casa\.tallybridge" -Force | Out-Null
   [IO.File]::WriteAllText("$casa\.tallybridge\tallybridge-config.json", '{"config":{"switcher":"osee","oseeHost":"127.0.0.1","tallyUrl":"http://127.0.0.1:4788","tallyRoom":"PRUEBA","tallyApiKey":"clave-prueba"},"mapping":{},"history":{"osee":["127.0.0.1"]}}')
   $antes = "Start-Process '$base\simular.exe' -ArgumentList '-cada','4s','-ifb','clave-prueba' -WindowStyle Hidden; `$env:APPDATA = '$casa'; "
+}
+if ('__SIM__' -eq '2') {
+  $casa = "$base\casa-estudio"; New-Item -ItemType Directory "$casa\.tallybridge" -Force | Out-Null
+  [IO.File]::WriteAllText("$casa\.tallybridge\tallybridge-config.json", '{"config":{"tallyUrl":"__URL__","tallyRoom":"__SALA__","tallyApiKey":"__CLAVE__"},"mapping":{},"history":{}}')
+  $antes = "`$env:APPDATA = '$casa'; "
 }
 Set-Content $f ($antes + "`$env:TALLYBRIDGE_IFB_ENTRADAS = `"`$env:TEMP\tb-entradas.txt`"; Start-Process '$d\TallyBridge.exe' -WorkingDirectory '$d'") -Encoding UTF8
 $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$f`""

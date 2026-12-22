@@ -1,0 +1,66 @@
+# Funciones para mirar y apretar la ventana de TallyBridge desde un guion que corre en la sesión de Javier (sesion.sh las
+# pone adelante): App, Principal, Foto <archivo>, FotoMenu <archivo>, Textos, Ifb, Toca '<nombre*>'. Nunca escriben claves.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class W {
+  public delegate bool Cada(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(Cada c, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  public static System.Collections.Generic.List<IntPtr> De(uint pid) {
+    var l = new System.Collections.Generic.List<IntPtr>();
+    EnumWindows((h, x) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) l.Add(h); return true; }, IntPtr.Zero);
+    return l;
+  }
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+}
+"@
+[W]::SetProcessDPIAware() | Out-Null
+$base = "$env:USERPROFILE\Downloads\TallyBridge-pruebas"
+function App { Get-Process TallyBridge -ErrorAction SilentlyContinue | Select-Object -First 1 }
+function Principal {
+  $p = App; $mejor = $null; $area = 0
+  foreach ($h in [W]::De([uint32]$p.Id)) { $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null; $a = ($r.R - $r.L) * ($r.B - $r.T); if ($a -gt $area) { $area = $a; $mejor = @{H = $h; R = $r} } }
+  $mejor
+}
+function Foto($nombre) {
+  $v = Principal; $r = $v.R
+  $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b)
+  $dc = $g.GetHdc(); [W]::PrintWindow($v.H, $dc, 2) | Out-Null; $g.ReleaseHdc($dc); $g.Dispose()
+  $b.Save("$env:TEMP\$nombre", [Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
+}
+function Todos {
+  $A = [System.Windows.Automation.AutomationElement]; $p = App
+  $c = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
+  foreach ($v in $A::RootElement.FindAll('Children', $c)) { $v; $v.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) }
+}
+function Textos { (Todos | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' / ' }
+function Clic($n) {
+  foreach ($e in (Todos)) { if ($e.Current.Name -eq $n -and $e.Current.ControlType.ProgrammaticName -match 'Button|MenuItem') { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "clic: $n"; return } }
+  "no está: $n"
+}
+function Toca($n) {
+  foreach ($e in (Todos)) {
+    if ($e.Current.Name -like $n -and $e.Current.ControlType.ProgrammaticName -match 'Button|MenuItem|CheckBox') {
+      if (-not $e.Current.IsEnabled) { "apagado: $($e.Current.Name)"; return }
+      $pt = $null
+      if ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pt)) { $pt.Invoke() } else { $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
+      "toca: $($e.Current.Name)"; return
+    }
+  }
+  "no está: $n"
+}
+# La ventana emergente de la app (un menú), copiada de la pantalla: solo su rectángulo.
+function FotoMenu($nombre) {
+  $p = App; $m = Principal; $v = $null; $a = 0
+  foreach ($h in [W]::De([uint32]$p.Id)) { if ($h -eq $m.H) { continue }; $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null; $x = ($r.R - $r.L) * ($r.B - $r.T); if ($x -gt $a) { $a = $x; $v = $r } }
+  if (-not $v) { 'sin menú'; return }
+  $b = New-Object Drawing.Bitmap ($v.R - $v.L), ($v.B - $v.T); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($v.L, $v.T, 0, 0, $b.Size); $g.Dispose()
+  $b.Save("$env:TEMP\$nombre", [Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); "menú: $($v.R - $v.L)x$($v.B - $v.T)"
+}
+# Los textos de la columna del IFB (la ventana ancha).
+function Ifb { $x = (Principal).R.L + 780; ((Todos | ForEach-Object { $_.Current } | Where-Object { $_.Name -and $_.BoundingRectangle.Left -gt $x } | ForEach-Object { $_.Name }) -join ' / ') }

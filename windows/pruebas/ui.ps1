@@ -111,6 +111,15 @@ public static class C {
         if ($ventana) { $e = Boton $ventana $n }
       }
     }
+    # Una app cerrada a la fuerza deja su ícono fantasma hasta que el mouse le pasa por encima: se pasa por todos y se
+    # vuelve a buscar.
+    if ($e) {
+      $desde = if ($ventana) { $ventana } else { $barra }
+      foreach ($x in $desde.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+        try { if ($x.Current.Name -like "$n*" -and $x.Current.ClassName -like 'SystemTray*') { $r = $x.Current.BoundingRectangle; [C]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 150 } } catch {}
+      }
+      Start-Sleep -Milliseconds 250; $e = Boton $desde $n
+    }
     if (-not $e) { $out += 'no está en la barra: ' + $n }
     else {
       # Foto del ícono (para ver su color) antes del clic.

@@ -1,6 +1,7 @@
 # Corre un script en la sesión de Javier (donde están las ventanas) y muestra lo que escribe.
 # correr.sh en-sesion.ps1 B64=<script en base64, UTF-8>. Por SSH no se ven las ventanas del escritorio.
 $ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8 # los acentos llegan bien por SSH
 $codigo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__B64__'))
 $f = "$env:TEMP\tb-sesion.ps1"; $o = "$env:TEMP\tb-sesion.txt"
 Set-Content $f ("`$ProgressPreference='SilentlyContinue'`r`n& {`r`n" + $codigo + "`r`n} *> '$o'") -Encoding UTF8

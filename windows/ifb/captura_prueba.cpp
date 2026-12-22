@@ -67,13 +67,20 @@ private:
 class FakeCapture : public Capture {
 public:
     FakeCapture(const Fake& f, OnAudio a, OnLost lost)
-        : channels_(f.info.channels), tone_(openTone(440, std::atof(f.level.c_str()), 48000, std::move(a))),
-          poll_([id = f.info.id, lost = std::move(lost)] { if (has(read(), id)) return true; lost("quitada"); return false; }) {}
+        : channels_(f.info.channels),
+          tone_(openTone(440, std::atof(f.level.c_str()), 48000, [this, a = std::move(a)](const float* b, int n, double rate) { if (!gone_) a(b, n, rate); })),
+          poll_([this, id = f.info.id, lost = std::move(lost)] {
+              if (has(read(), id)) return true;
+              gone_ = true; // desenchufada: no entrega nada más, como una de verdad
+              lost("quitada");
+              return false;
+          }) {}
     double rate() const override { return 48000; }
     int channels() const override { return channels_; }
 
 private:
     int channels_;
+    std::atomic<bool> gone_{false};
     std::unique_ptr<Capture> tone_;
     Poll poll_;
 };

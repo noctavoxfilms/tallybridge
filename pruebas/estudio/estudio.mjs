@@ -4,10 +4,11 @@
 // `--ifb` puede ser también un guion que lo abra en otro equipo (por ssh en la laptop con Windows): solo usa su entrada y salida.
 //
 //   node estudio.mjs --ifb <tallybridge-ifb> [--talent mac|android] [--serie <adb>] [--mantener]
+//   node estudio.mjs --app ./app-laptop.sh …   con TallyBridge entero (la app de la laptop) en vez de solo su audio
 //
 // Usa una copia temporal de TallyComm con una cuenta de prueba: no toca el servidor real ni los datos del repo.
 // Con --talent android, el Talent es el Chrome del teléfono (por adb). Sin dependencias: Node 22 o posterior y Chrome.
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, execFile, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -15,7 +16,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : (process.argv[i + 1]?.startsWith('--') ?? true) ? true : process.argv[i + 1] }
-const IFB = arg('ifb'), TALENT = arg('talent', 'mac'), MANTENER = arg('mantener', false)
+const IFB = arg('ifb'), TALENT = arg('talent', 'mac'), MANTENER = arg('mantener', false), APP = arg('app')
 const TC = arg('tallycomm', path.join(os.homedir(), 'Documents/TallyComm'))
 const CHROME = arg('chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const ADB = arg('adb', path.join(os.homedir(), 'Library/Android/sdk/platform-tools/adb'))
@@ -151,6 +152,8 @@ async function correr() {
   await exigir(await hasta(() => dir.js(`ws&&ws.readyState===1`)), 'entra el Director', dir)
   revisar((await api('/api/ifb/bridge-token', { room: SALA }, llave)).error === 'EVENT_NOT_STARTED', 'sin evento iniciado, el IFB no puede publicar')
 
+  if (APP) return conApp(dir, tal, SALA, ev.tallyKey)
+
   await dir.tocar('.ec-start')
   revisar(await hasta(() => tal.js(`document.getElementById('ifb-hero').dataset.state==='waiting-source'`), 15000), 'el Director inicia el evento y el Talent espera el audio', await tal.texto('#tal-state'))
   revisar((await dir.js('ifbBridgeReady')) === false, 'sin TallyBridge, el Director no puede dar Cue', await dir.texto('#talent-cue-btn'))
@@ -204,6 +207,44 @@ async function correr() {
   revisar(await hasta(() => dir.js('!ifbBridgeReady'), 8000), 'TallyBridge se va y el Director lo sabe')
   await dir.tocar('.ec-end')
   revisar(await hasta(() => tal.js(`document.getElementById('ifb-hero').dataset.state==='waiting-connection'`)), 'termina el evento', await tal.texto('#tal-state'))
+}
+
+/// El mismo evento con la app entera: el guion de `--app` la maneja y devuelve los textos de su columna del IFB.
+async function conApp(dir, tal, SALA, CLAVE) {
+  const app = (m, ...quiero) => new Promise((r, x) => execFile(APP, [m], { encoding: 'utf8', timeout: 60000,
+    env: { ...process.env, URL: `http://${IP}:${PUERTO}`, SALA, CLAVE, FOTOS: arg('fotos', '') } }, (e, texto) => {
+    if (e) return x(new Error(`app ${m}: ${e.message}`))
+    const faltan = quiero.filter(q => !texto.includes(q))
+    revisar(!faltan.length, `app, ${m}: ${quiero.join(' + ')}`, faltan.length ? `falta «${faltan.join('», «')}» en: ${texto.trim()}` : ''); r(texto) }))
+  const estado = (e, ms) => hasta(() => tal.js(`document.getElementById('ifb-hero').dataset.state==='${e}'`), ms)
+  const programa = async que => { const m = await tal.js(MEDIR(1500)); revisar(m?.suena && Math.abs(m.db + 20.3) < 2 && Math.abs(m.hz - 440) < 5, que, dB(m)) }
+  let cerrada = false; const cerrarApp = async () => { if (!cerrada) { cerrada = true; await app('cerrar') } }; cerrar.push(cerrarApp)
+
+  await app('abrir', 'Esperando que empiece el evento')
+  await dir.tocar('.ec-start')
+  const t = Date.now(); revisar(await estado('receiving', 20000), 'el Director inicia el evento y la app empieza sola a publicar', `${Date.now() - t} ms`)
+  await espera(500); if (await tal.js(`document.getElementById('audio-permission').classList.contains('show')`)) await tal.tocar('#return-enable')
+  await espera(1000); await programa('al Talent le llega el programa')
+  revisar(await hasta(() => dir.js('ifbBridgeReady')), 'el Director ya puede dar Cue')
+  await app('aire', 'PUBLICANDO', 'Escuchando el retorno: 1', 'Tali')
+
+  await dir.raton('mousePressed', '#talent-cue-btn')
+  revisar(await hasta(() => dir.js('talentCueActive'), 12000), 'el Director manda Cue'); revisar(await estado('cue-active', 5000), 'el Talent ve que habla el Director')
+  await app('cue', 'Dani hablando', 'bajado 12 dB')
+  await dir.raton('mouseReleased', '#talent-cue-btn'); revisar(await estado('receiving', 6000), 'suelta y el Talent vuelve al programa')
+
+  await dir.tocar('#ec-pause-btn'); await hasta(() => dir.js('tcEvent.paused')); await espera(1500)
+  await app('pausa', 'evento en pausa'); await dir.tocar('#ec-pause-btn'); revisar(await estado('receiving', 15000), 'al reanudar, vuelve a recibir')
+
+  await app('sin-entrada', 'PUBLICANDO', 'Desconectada a las', 'El Talent no recibe programa', 'Elegir otra entrada')
+  const m = await tal.js(MEDIR(1000)); revisar(m && m.db < -80, 'sin la entrada, el Talent queda en silencio', dB(m))
+  await app('con-entrada', 'PUBLICANDO'); await programa('la entrada vuelve y el programa también')
+  await app('bandeja', 'Detener IFB')
+  await app('se-cae-el-audio'); await espera(1500); revisar(await estado('receiving', 20000), 'el audio se cae y la app lo levanta sola')
+  await espera(1500); await programa('y vuelve a sonar')
+
+  await dir.tocar('.ec-end'); revisar(await estado('waiting-connection'), 'termina el evento'); await espera(1500)
+  await app('fin', 'El evento terminó'); await cerrarApp()
 }
 
 let error = null
