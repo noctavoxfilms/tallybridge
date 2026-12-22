@@ -4,7 +4,8 @@
 
     prueba.py <tallybridge-ifb> <simular> <livekit-server>
 
-No toca la sala real ni el servidor de producción.
+No toca la sala real ni el servidor de producción. VECES=40 repite muchas veces el caso de quitar y devolver a un Talent
+(por omisión, 4): el SDK puede mandar en desorden dos pedidos seguidos de suscripción.
 """
 import itertools, json, math, os, subprocess, sys, tempfile, threading, time, urllib.request
 
@@ -163,14 +164,21 @@ try:
     revisar(puente.evento("cue", "unmixed", t) is not None, "sin el lease sale de la mezcla")
 
     # 3. Se quita a un Talent del evento: deja de oír sin reiniciar nada. Y vuelve.
-    puente("talent", talent=[])
-    time.sleep(1)
-    revisar(talent.niveles(0.5)["cue"] <= -119, "un Talent quitado deja de oír")
-    t = time.time()
-    puente("talent", talent=["ana-talent-ifb"])
-    time.sleep(2)
-    n = talent.niveles(0.5)
-    revisar(cerca(n["cue"], -12.3), "agregado otra vez, oye", f"{n['cue']:.1f}")
+    veces, sordo, tardo = int(os.environ.get("VECES", 4)), 0, 0.0
+    for i in range(veces):
+        puente("talent", talent=[])
+        time.sleep(0.6)
+        if i == 0:
+            revisar(talent.niveles(0.5)["cue"] <= -119, "un Talent quitado deja de oír")
+        t = time.time()
+        puente("talent", talent=["ana-talent-ifb"])
+        while (n := talent.niveles(0.1)["cue"]) < -13 and time.time() - t < 4:
+            pass
+        # Que además siga oyendo: un pedido atrasado lo podría cortar enseguida.
+        time.sleep(0.3)
+        n = talent.niveles(0.2)["cue"]
+        sordo, tardo = sordo + (not cerca(n, -12.3)), max(tardo, time.time() - t - 0.5)
+    revisar(sordo == 0, "agregado otra vez, oye", f"{veces - sordo} de {veces}, la más lenta en {tardo:.1f} s")
 
     # 4. Se cae el servidor: avisa. Con otro servidor, vuelve a publicar.
     t = time.time()

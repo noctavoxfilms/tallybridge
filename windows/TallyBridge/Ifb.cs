@@ -630,7 +630,7 @@ public sealed class Ifb
     private static JsonArray Lista(IEnumerable<string> l)
     {
         var a = new JsonArray();
-        foreach (var s in l) a.Add(JsonValue.Create(s));
+        foreach (var s in l) a.Add((JsonNode?)JsonValue.Create(s)); // la versión genérica de Add no sirve con Native AOT
         return a;
     }
 

@@ -1,6 +1,7 @@
 # Lee o toca la ventana de TallyBridge con UI Automation, en la sesión de Javier (como un lector de pantalla).
 #   lista                    los controles con nombre (tipo | nombre | id)
-#   clic:<nombre>            aprieta el botón con ese nombre (el que se ve o el de accesibilidad)
+#   clic:<nombre>            aprieta el botón, la casilla o el interruptor con ese nombre (el que se ve o el de
+#                            accesibilidad; con «*» al final, el que empieza así)
 #   elegir:<nombre>=<opción> elige una opción de un menú desplegable
 #   tamano:<ancho>x<alto>    cambia el tamaño de la ventana (en píxeles de pantalla)
 #   menu                     abre el menú del ícono de la bandeja (sin foco: se cierra solo; mejor bandeja:)
@@ -27,7 +28,7 @@ function Todos {
 function Buscar($nombre, $tipo) {
   foreach ($e in (Todos)) {
     $c = $e.Current
-    if ($c.Name -eq $nombre -and (-not $tipo -or $c.ControlType.ProgrammaticName -match $tipo)) { return $e }
+    if ($c.Name -like $nombre -and (-not $tipo -or $c.ControlType.ProgrammaticName -match $tipo)) { return $e }
   }
   return $null
 }
@@ -41,9 +42,12 @@ try {
       }
     }
   } elseif ($Accion -match '^clic:(.+)$') {
-    $n = $Matches[1]; $e = Buscar $n 'Button|MenuItem|ListItem|Hyperlink'
+    $n = $Matches[1]; $e = Buscar $n 'Button|MenuItem|ListItem|Hyperlink|CheckBox'
+    $pt = $null
     if (-not $e) { $out += 'no está: ' + $n }
-    else { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $out += 'clic: ' + $n }
+    elseif (-not $e.Current.IsEnabled) { $out += 'apagado: ' + $e.Current.Name }
+    elseif ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pt)) { $pt.Invoke(); $out += 'clic: ' + $e.Current.Name }
+    else { $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); $out += 'interruptor: ' + $e.Current.Name }
   } elseif ($Accion -match '^elegir:(.+)=(.+)$') {
     $n = $Matches[1]; $op = $Matches[2]; $e = Buscar $n 'ComboBox'
     if (-not $e) { $out += 'no está: ' + $n }

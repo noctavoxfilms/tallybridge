@@ -298,7 +298,7 @@ public sealed class Puente
         c.Remove("obsPassword");
         if (ContrasenaObs.Length > 0) c["obsPassword"] = ContrasenaObs;
         var encendidas = new JsonArray();
-        foreach (var cam in _encendidas) encendidas.Add(JsonValue.Create(cam));
+        foreach (var cam in _encendidas) encendidas.Add((JsonNode?)JsonValue.Create(cam));
         return new JsonObject { ["config"] = c, ["onAir"] = encendidas, ["reconnect"] = conectar };
     }
 

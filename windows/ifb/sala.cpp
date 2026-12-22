@@ -11,8 +11,16 @@ TaskQueue::TaskQueue() {
     thread_ = std::thread([this] {
         std::unique_lock l(m_);
         for (;;) {
-            cv_.wait(l, [this] { return stop_ || !q_.empty(); });
-            if (q_.empty()) return; // al cerrar, primero termina lo que quedó
+            while (!timed_.empty() && timed_.begin()->first <= Clock::now()) {
+                q_.push_back(std::move(timed_.begin()->second));
+                timed_.erase(timed_.begin());
+            }
+            if (q_.empty()) {
+                if (stop_) return; // al cerrar, primero termina lo que quedó
+                if (timed_.empty()) cv_.wait(l);
+                else cv_.wait_until(l, Clock::time_point(timed_.begin()->first));
+                continue;
+            }
             auto f = std::move(q_.front());
             q_.pop_front();
             l.unlock();
@@ -27,8 +35,12 @@ TaskQueue::~TaskQueue() {
     cv_.notify_all();
     thread_.join();
 }
-void TaskQueue::post(std::function<void()> f) {
-    { std::lock_guard l(m_); q_.push_back(std::move(f)); }
+void TaskQueue::post(std::function<void()> f, std::chrono::milliseconds delay) {
+    {
+        std::lock_guard l(m_);
+        if (delay.count() > 0) timed_.emplace(Clock::now() + delay, std::move(f));
+        else q_.push_back(std::move(f));
+    }
     cv_.notify_one();
 }
 
@@ -75,11 +87,11 @@ const char* reasonName(livekit::DisconnectReason r) {
     }
 }
 
-void RoomSession::later(std::function<void()> f) {
+void RoomSession::later(std::function<void()> f, std::chrono::milliseconds delay) {
     auto w = weak_from_this();
     queue_.post([w, f = std::move(f)] {
         if (auto s = w.lock(); s && s->live) f();
-    });
+    }, delay);
 }
 
 void RoomSession::connect(const std::string& url, const std::string& token) {

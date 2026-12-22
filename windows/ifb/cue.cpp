@@ -39,6 +39,11 @@ struct Cue::Session : RoomSession {
     Cue& owner;
     struct Pub { std::string identity; std::shared_ptr<livekit::RemoteTrackPublication> pub; };
     std::map<std::string, Pub> pubs; // por SID; solo desde la cola
+    bool watching = false;           // hay una revisión pendiente; solo desde la cola
+
+    bool wanted(const Pub& x) const {
+        return !owner.director_.empty() && x.identity == owner.director_ && x.pub->name() == owner.trackName_;
+    }
 
     void add(livekit::RemoteParticipant* p, std::shared_ptr<livekit::RemoteTrackPublication> pub) {
         if (!p || !pub || pub->kind() != livekit::TrackKind::KIND_AUDIO) return;
@@ -59,14 +64,16 @@ struct Cue::Session : RoomSession {
         if (!e.participant || !e.publication || !e.track) return;
         later([this, id = e.participant->identity(), name = e.publication->name(), t = e.track] {
             if (id == owner.director_ && name == owner.trackName_) owner.attach(t);
+            else owner.reconcile(*this); // llegó tarde: ya no es el Director elegido
         });
     }
     void onTrackUnsubscribed(livekit::Room&, const livekit::TrackUnsubscribedEvent& e) override {
-        // Al avisar, el SDK además le dice al servidor que ya no quiere la pista (setSubscribed(false)). Si el
-        // Director sigue siendo el elegido (le quitaron y le devolvieron el permiso), hay que pedirla otra vez.
+        // Al avisar, el SDK además le dice al servidor que ya no quiere la pista (setSubscribed(false)). Si el Director
+        // sigue siendo el elegido (una reconexión, o le quitaron y le devolvieron el permiso), hay que pedirla otra vez,
+        // pero no enseguida: ver watch().
         later([this, t = e.track] {
             if (t && owner.reader_ && owner.reader_->track == t) owner.detach();
-            owner.reconcile(*this);
+            owner.watch(*this, std::chrono::milliseconds(200));
         });
     }
     void onParticipantDisconnected(livekit::Room&, const livekit::ParticipantDisconnectedEvent& e) override {
@@ -138,12 +145,30 @@ void Cue::setDirector(const std::string& id) {
 /// Suscrito solo a la pista del Director elegido.
 void Cue::reconcile(Session& s) {
     for (auto& [sid, x] : s.pubs) {
-        bool want = !director_.empty() && x.identity == director_ && x.pub->name() == trackName_;
+        const bool want = s.wanted(x);
         if (want != x.pub->subscribed()) {
             try { x.pub->setSubscribed(want); } catch (const std::exception& e) { std::fprintf(stderr, "setSubscribed: %s\n", e.what()); }
         }
         if (want && x.pub->track() && !(reader_ && reader_->track->sid() == x.pub->track()->sid())) attach(x.pub->track());
+        if (want && !reader_) watch(s, std::chrono::seconds(1));
     }
+}
+
+/// Insiste hasta que la pista del Director elegido llega. El SDK manda cada pedido de suscripción en una tarea suelta: dos
+/// seguidos («no la quiero», «la quiero») pueden llegar al servidor al revés, y la pista no llega nunca aunque acá figure
+/// pedida (3 de cada 30 veces, 22 dic 2026). Por eso se deja pasar un momento y se vuelve a pedir aunque ya esté pedida.
+void Cue::watch(Session& s, std::chrono::milliseconds delay) {
+    if (s.watching) return;
+    s.watching = true;
+    s.later([this, p = &s] {
+        p->watching = false;
+        if (reader_) return;
+        for (auto& [sid, x] : p->pubs) {
+            if (!p->wanted(x)) continue;
+            try { x.pub->setSubscribed(true); } catch (const std::exception& e) { std::fprintf(stderr, "setSubscribed: %s\n", e.what()); }
+            watch(*p, std::chrono::seconds(1));
+        }
+    }, delay);
 }
 
 void Cue::attach(const std::shared_ptr<livekit::Track>& t) {

@@ -77,8 +77,6 @@ public sealed class VistaIfb
         titulo.VerticalAlignment = VerticalAlignment.Center;
         cabeza.Children.Add(titulo);
         if (_estado.Parent is Grid antes) antes.Children.Remove(_estado);
-        // Un lector de pantalla dice el estado cuando cambia.
-        AutomationProperties.SetLiveSetting(_estado, AutomationLiveSetting.Polite);
         Grid.SetColumn(_estado, 1);
         cabeza.Children.Add(_estado);
         Contenido.Children.Add(cabeza);
@@ -295,18 +293,31 @@ public sealed class VistaIfb
     {
         var firma = $"{_i.Fase}|{_i.EsperandoEvento}";
         if (firma == _firmaEstado) return;
+        var primera = _firmaEstado == "\u0000";
         _firmaEstado = firma;
-        _estado.Child = _i.Fase switch
+        var clave = _i.Fase switch
         {
-            FaseIfb.Apagado => Paso("ui.ifbOff"),
-            FaseIfb.Autorizando => Paso("ui.ifbStepAuthorizing"),
-            FaseIfb.Conectando => Paso("ui.ifbStepConnecting"),
-            FaseIfb.Abriendo => Paso("ui.ifbStepOpening"),
-            FaseIfb.Publicando => TB.Luz(L.T("ui.ifbPublishing"), TB.Blue, Colors.Black),
-            FaseIfb.Reintentando when _i.EsperandoEvento => Paso("ui.ifbWaitingEvent", TB.BlueText),
-            _ => TB.Luz(L.T("ui.ifbReconnectingBlock"), TB.Orange, Colors.Black),
+            FaseIfb.Apagado => "ui.ifbOff",
+            FaseIfb.Autorizando => "ui.ifbStepAuthorizing",
+            FaseIfb.Conectando => "ui.ifbStepConnecting",
+            FaseIfb.Abriendo => "ui.ifbStepOpening",
+            FaseIfb.Publicando => "ui.ifbPublishing",
+            FaseIfb.Reintentando when _i.EsperandoEvento => "ui.ifbWaitingEvent",
+            _ => "ui.ifbReconnectingBlock",
         };
+        _estado.Child = clave switch
+        {
+            "ui.ifbPublishing" => TB.Luz(L.T(clave), TB.Blue, Colors.Black),
+            "ui.ifbReconnectingBlock" => TB.Luz(L.T(clave), TB.Orange, Colors.Black),
+            "ui.ifbWaitingEvent" => Paso(clave, TB.BlueText),
+            _ => Paso(clave),
+        };
+        if (!primera) Anunciar("IFB: " + L.T(clave));
     }
+
+    /// Un lector de pantalla lo dice en el momento, esté donde esté el foco.
+    private void Anunciar(string texto) => FrameworkElementAutomationPeer.CreatePeerForElement(_selector)?.RaiseNotificationEvent(
+        AutomationNotificationKind.Other, AutomationNotificationProcessing.All, texto, "ifb");
 
     private static TextBlock Paso(string clave, Color? c = null)
     {
@@ -357,9 +368,11 @@ public sealed class VistaIfb
         var texto = TextoFranja(_i.Problema);
         var firma = _i.Problema?.Falla + "|" + texto;
         if (firma == _firmaFranjas) return;
+        var primera = _firmaFranjas == "\u0000";
         _firmaFranjas = firma;
         Franjas.Children.Clear();
         if (texto is null) return;
+        if (!primera) Anunciar(texto);
         (string, Action)[] botones = _i.Problema!.Falla switch
         {
             FallaIfb.EntradaPerdida => new (string, Action)[] { (L.T("ui.ifbPickOther"), AbrirMenu), (L.T("ui.retry"), ReintentarEntrada) },

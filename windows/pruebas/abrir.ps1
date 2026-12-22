@@ -3,7 +3,7 @@
 $ProgressPreference = 'SilentlyContinue'
 $base = "$env:USERPROFILE\Downloads\TallyBridge-pruebas"
 $d = "$base\app20"
-Get-Process TallyBridge, tallybridge-motor -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$d*" } | Stop-Process -Force
+Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$d*" } | Stop-Process -Force
 Start-Sleep 1
 Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive "$base\app20.zip" $d
@@ -20,7 +20,7 @@ Start-ScheduledTask -TaskName 'TallyBridge-pruebas-abrir'
 Start-Sleep -Seconds 25
 Unregister-ScheduledTask -TaskName 'TallyBridge-pruebas-abrir' -Confirm:$false
 '--- procesos ---'
-Get-Process TallyBridge, tallybridge-motor -ErrorAction SilentlyContinue | ForEach-Object { '{0} (pid {1}) ventana:{2} {3:N0} MB' -f $_.ProcessName, $_.Id, ($_.MainWindowHandle -ne 0), ($_.WorkingSet64 / 1MB) }
+Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | ForEach-Object { '{0} (pid {1}) ventana:{2} {3:N0} MB' -f $_.ProcessName, $_.Id, ($_.MainWindowHandle -ne 0), ($_.WorkingSet64 / 1MB) }
 '--- registro de la app ---'
 Get-Content "$env:LOCALAPPDATA\TallyBridge\prueba-windows.txt" -Encoding UTF8 -ErrorAction SilentlyContinue
 '--- Control inteligente de aplicaciones / Integridad de código ---'

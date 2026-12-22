@@ -28,6 +28,7 @@ private:
     struct Session;
     struct Reader;
     void reconcile(Session&);
+    void watch(Session&, std::chrono::milliseconds);
     void attach(const std::shared_ptr<livekit::Track>&);
     void detach();
 

@@ -2,9 +2,11 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -20,12 +22,15 @@ class TaskQueue {
 public:
     TaskQueue();
     ~TaskQueue();
-    void post(std::function<void()>);
+    /// Con `delay`, no antes de ese tiempo (al cerrar, lo que todavía espera no se hace).
+    void post(std::function<void()>, std::chrono::milliseconds delay = {});
 
 private:
+    using Clock = std::chrono::steady_clock;
     std::mutex m_;
     std::condition_variable cv_;
     std::deque<std::function<void()>> q_;
+    std::multimap<Clock::time_point, std::function<void()>> timed_;
     bool stop_ = false;
     std::thread thread_;
 };
@@ -42,7 +47,7 @@ public:
     void connect(const std::string& url, const std::string& token);
     void disconnect();
     /// Atiende un aviso del SDK en la cola, si para entonces la sala sigue en uso.
-    void later(std::function<void()>);
+    void later(std::function<void()>, std::chrono::milliseconds delay = {});
 
 private:
     TaskQueue& queue_;
