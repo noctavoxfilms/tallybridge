@@ -93,7 +93,7 @@ Center; no van en este archivo (el repositorio es público). TallyComm borra los
 > 2. Pick OBS Studio (free, obsproject.com) with its WebSocket server enabled in Tools > WebSocket Server Settings, or any
 >    supported switcher on the same network. Assign an input to camera 1 and connect.
 > 3. Switch scenes in OBS: the camera tile turns red in TallyBridge.
-> 4. For the IFB return, choose any audio input and press Start IFB. Windows asks for microphone access at that point.
+> 4. For the IFB return, choose any audio input and press Start IFB. Windows may ask for microphone access at that point.
 > Closing the window keeps the app in the tray, because it is used during live shows. Quit from the tray icon or from Settings.
 
 **Why runFullTrust** (capacidad restringida, hay que justificarla al enviar):

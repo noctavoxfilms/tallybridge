@@ -55,7 +55,9 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
   - Sin paquete, depende del interruptor de Windows «Permitir que las aplicaciones de escritorio accedan al micrófono».
   - Con MSIX hace falta la capacidad `microphone`.
   - La app no pregunta nada al abrir: la entrada se abre al elegirla y, si Windows no la deja, la franja ofrece «Abrir
-    Configuración». Con el paquete, el permiso queda en «preguntar»: falta verlo con un micrófono de verdad.
+    Configuración». Con el paquete, el permiso queda en «preguntar». El 22 dic 2026 se abrió el micrófono de la
+    laptop con la identidad del paquete, por SSH: abrió en 148 ms sin preguntar, pero ahí no hay pantalla donde preguntar.
+    Falta verlo sentado frente a la laptop (en Windows App no aparece ningún micrófono del equipo).
 - **Firewall (SWU-21, DSC-14, DSC-16).**
   - Windows no tiene «Red local», pero su Firewall puede preguntar o bloquear cuando el motor escucha por UDP: el
     19522 de AVMatrix y las respuestas de Bonjour del ATEM. Pasa sobre todo en redes marcadas como públicas.
