@@ -3,8 +3,8 @@
 Laptop de pruebas de Javier: Windows 11 Pro 25H2, `192.168.0.170`, usuario `javie`, con el Control inteligente de
 aplicaciones **apagado** para desarrollar (18 dic 2026; se vuelve a encender en Seguridad de Windows para probar la
 versión de la Store). Se entra por SSH con la llave `~/.ssh/id_ed25519_windows_pruebas` (solo desde la red de la casa).
-Si el SSH no contesta, la laptop se reinició: el servicio arranca a mano (`Start-Service sshd` en una terminal de
-administrador). **No desinstalar OpenSSH.Server**: reinstalarlo tarda más de 15 minutos.
+El servicio `sshd` arranca solo con la laptop (desde el 22 dic 2026). Si no contesta: `Start-Service sshd` en una
+terminal de administrador. **No desinstalar OpenSSH.Server**: reinstalarlo tarda más de 15 minutos.
 
 1. Bajar el artefacto del último armado: `gh run download <id> -n TallyBridge-Windows-x64-prueba -D <carpeta>/app`,
    comprimirlo como `app20.zip` y copiarlo: `scp … app20.zip javie@192.168.0.170:Downloads/TallyBridge-pruebas/app20.zip`.
@@ -39,6 +39,17 @@ administrador). **No desinstalar OpenSSH.Server**: reinstalarlo tarda más de 15
 En la laptop, con la app conectada: `Stop-Process -Name tallybridge-motor -Force` (no hace falta estar en la sesión de
 Javier). Tiene que verse la franja naranja un instante y volver el tally; el registro anota «el motor se cerró solo» y
 «motor: Bien».
+
+## Que no se congele
+
+`./correr.sh estres.ps1 CARPETA=app20 SEG=180`: exige a la app (la Osee simulada corta cada 40 ms, .NET limpia la memoria
+muy seguido, se leen los controles todo el tiempo) y avisa si la ventana deja de contestar. Necesita `simular.exe` en
+`Downloads\TallyBridge-pruebas`: `cd core && GOOS=windows GOARCH=amd64 go build -o simular.exe ./cmd/simular`. Usa una
+configuración aparte: no toca la de Javier ni su sala. Correrlo al cambiar de versión de .NET o del Windows App SDK.
+
+Así se confirmó el congelamiento del 22 dic 2026: con .NET 8 la app se congelaba (una vez sola, y con esta prueba a los
+32 s) dentro de `ComWrappers.DetachNonPromotedObjects`, en una limpieza de memoria. Es de .NET 8 con Native AOT, no de
+nuestro código, y .NET 9 y 10 lo corrigen.
 
 ## Al salir
 

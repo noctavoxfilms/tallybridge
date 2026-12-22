@@ -56,7 +56,12 @@ public sealed partial class MainWindow : Window
         }, Salir);
         // Los mensajes del ícono llegan en medio del bucle de Windows: lo que hacen va a la cola de la ventana.
         _bandeja = new Bandeja(_hwnd,
-            (x, y) => DispatcherQueue.TryEnqueue(() => _menu.Abrir(x, y, _bandeja?.Lugar())),
+            (x, y) => DispatcherQueue.TryEnqueue(() =>
+            {
+                // Sin motor no hay textos para el menú: se muestra la ventana, que dice qué pasa.
+                if (Listo) _menu.Abrir(x, y, _bandeja?.Lugar());
+                else Mostrar();
+            }),
             () => DispatcherQueue.TryEnqueue(Mostrar));
         _menu.CambioVisible += abierto => _bandeja?.MostrarAyuda(!abierto);
         _bandeja.TerminaSesion = () =>
@@ -76,7 +81,9 @@ public sealed partial class MainWindow : Window
             // Cerrar la ventana no corta nada (ELE-10, como en la Mac): el tally sigue y la app queda en la
             // bandeja. Para salir: «Salir de TallyBridge» en el menú del ícono.
             e.Cancel = true;
-            Ocultar();
+            // Si el motor no abrió ni una vez no hay nada que siga: la X cierra la app.
+            if (Listo) Ocultar();
+            else DispatcherQueue.TryEnqueue(Salir);
         };
         Closed += (_, _) =>
         {
@@ -228,6 +235,14 @@ public sealed partial class MainWindow : Window
         actividad.Children.Add(_botonRegistro);
         Grid.SetRow(actividad, 2);
         Raiz.Children.Add(actividad);
+        VerBotones(false);
+    }
+
+    /// Los botones de la sala, los ajustes y el registro: aparecen con los textos, que manda el motor.
+    private void VerBotones(bool ver)
+    {
+        foreach (var b in new[] { _botonEvento, _botonAjustes, _botonRegistro })
+            b.Visibility = ver ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// TALLY en blanco y BRIDGE en rojo, como la marca de la 1.5, y la versión.
@@ -389,6 +404,7 @@ public sealed partial class MainWindow : Window
     {
         if (!Listo) return;
         _armada = true;
+        VerBotones(true);
         _firmaEvento = "\u0000";
         _firmaActividad = "\u0000";
         _tally.Compacta = _compacta;

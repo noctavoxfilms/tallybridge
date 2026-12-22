@@ -54,7 +54,7 @@ public sealed class Ventanas
 
     private async Task Mostrar(ContentDialog d)
     {
-        if (_abierto || _raiz.XamlRoot is null) return;
+        if (_abierto || _raiz.XamlRoot is null || !Idioma.Cargado) return;
         _abierto = true;
         try { await d.ShowAsync(); }
         catch (Exception ex) { Prueba.Anotar("diálogo: " + ex.Message); }
