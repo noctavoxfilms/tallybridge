@@ -25,7 +25,7 @@ Borrador (22 dic 2026). **No se envía a revisión sin el visto bueno de Javier.
 | Opciones de envío | Completas: no se publica hasta apretar «Publicar ahora», aunque Microsoft lo apruebe; con la justificación de `runFullTrust` |
 | Notas para el revisor | Guardadas, sin credenciales («Información adicional sobre pruebas») |
 | Paquetes | Completa: `TallyBridge-Store-x64.msix` 2.0.0.0 (CI 51154927142, commit `97b9a9a`, md5 `34d40cbf3d69ea7be8a450a2e8352717`), validado; solo «Windows 10/11 Desktop» |
-| Clasificación por edades | **Falta** (la responde Javier) |
+| Clasificación por edades | Completa (IARC 10.4): apta para todo público, con «Interacción de usuarios». Tipo «Todos los demás»; «Sí» a que los usuarios interactúan por voz (el Cue) y a que se limita a invitados (sala y PIN); el resto, «No» |
 | Credenciales del evento de prueba | **Faltan** (Javier, el día del envío) |
 
 Al llenar una descripción: las palabras clave no se guardan si son lo último que se tocó (cambiar otro campo después, y
