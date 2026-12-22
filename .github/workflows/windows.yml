@@ -249,6 +249,9 @@ jobs:
   certificacion:
     needs: paquete
     if: ${{ !cancelled() && needs.paquete.result == 'success' }}
+    permissions:   # para bajar el paquete de esta misma corrida
+      actions: read
+      contents: read
     uses: ./.github/workflows/certificacion.yml
     with:
       corrida: ${{ github.run_id }}
