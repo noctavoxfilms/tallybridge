@@ -137,17 +137,30 @@ func TestIFBErrorsByCode(t *testing.T) {
 	if g := e.IFBReturnGrant(false); g.Params["detail"] != "HTTP 500" {
 		t.Errorf("detalle: %+v", g.Params)
 	}
-	// Se registra (TOK-12), sin el token.
-	found := false
-	for _, ev := range drainEvents(e) {
-		if ev.Type == "log" {
+	// La espera del evento se registra una vez (TOK-12) y en palabras; lo demás lo anota la app.
+	waits := func() (n int) {
+		for _, ev := range drainEvents(e) {
+			if ev.Type != "log" {
+				continue
+			}
 			var l LogEntry
 			_ = json.Unmarshal(ev.Data.(json.RawMessage), &l)
-			found = found || l.Key == "logIfbGrantFail"
+			if l.Key != "ifbErrNotStarted" {
+				t.Errorf("registro inesperado: %+v", l)
+			}
+			n++
 		}
+		return
 	}
-	if !found {
-		t.Error("la falla del token no quedó en el registro")
+	if n := waits(); n != 1 {
+		t.Errorf("la espera del evento se anotó %d veces", n)
+	}
+	for i := 0; i < 3; i++ {
+		f.on("/api/ifb/bridge-token", 403, `{"error":"EVENT_NOT_STARTED"}`)
+		e.IFBReturnGrant(false)
+	}
+	if n := waits(); n != 1 {
+		t.Errorf("esperando, se anotó %d veces en tres reintentos", n)
 	}
 }
 

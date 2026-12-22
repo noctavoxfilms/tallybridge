@@ -89,6 +89,8 @@ public sealed class VistaIfb
         programa.Children.Add(TB.Texto(L.T("ui.ifbProgramAudio"), 14, TB.Txt2));
         _entrada = UnaLinea("", 15, Colors.White, FontWeights.SemiBold);
         _detalle = UnaLinea("", 13, TB.Txt2);
+        _detalle.TextWrapping = TextWrapping.Wrap;
+        _detalle.MaxLines = 2;
         var textos = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         textos.Children.Add(_entrada);
         textos.Children.Add(_detalle);
@@ -209,7 +211,7 @@ public sealed class VistaIfb
 
     private static StackPanel FilaMedidor(string nombre, Medidor barra, out Rotulo nota, out Rotulo db)
     {
-        var linea = new Grid { ColumnSpacing = 10 };
+        var linea = new Grid();
         linea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         linea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         linea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -564,21 +566,33 @@ public sealed class VistaIfb
 }
 
 /// Un texto que cambia seguido: solo se toca si cambió (los medidores pasan por acá 30 veces por segundo).
-internal sealed class Rotulo(TextBlock vista)
+internal sealed class Rotulo
 {
+    private readonly TextBlock _vista;
     private string _texto = "";
     private Color _color = TB.Txt2;
     private bool _fuerte;
 
-    public TextBlock Vista => vista;
+    public TextBlock Vista => _vista;
+
+    public Rotulo(TextBlock t)
+    {
+        _vista = t;
+        t.Margin = new Thickness(10, 0, 0, 0);
+        t.Visibility = Visibility.Collapsed;
+    }
 
     public void Poner(string texto, Color color, bool fuerte = false)
     {
-        if (texto != _texto) vista.Text = _texto = texto;
-        if (color != _color) vista.Foreground = TB.P(_color = color);
+        if (texto != _texto)
+        {
+            _vista.Text = _texto = texto;
+            _vista.Visibility = texto.Length > 0 ? Visibility.Visible : Visibility.Collapsed; // vacío no ocupa lugar
+        }
+        if (color != _color) _vista.Foreground = TB.P(_color = color);
         if (fuerte == _fuerte) return;
         _fuerte = fuerte;
-        vista.FontWeight = fuerte ? FontWeights.SemiBold : FontWeights.Normal;
+        _vista.FontWeight = fuerte ? FontWeights.SemiBold : FontWeights.Normal;
     }
 }
 

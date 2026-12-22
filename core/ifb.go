@@ -113,13 +113,25 @@ func (e *Engine) ifbRequest(path string) ([]byte, IFBError) {
 	return r.Body, IFBError{}
 }
 
+// logIFBWait anota que el IFB espera el evento, una vez y no en cada reintento. Las demás fallas las anota la app, que
+// sabe si reintenta o si hace falta una persona, con el mismo texto que muestra.
+func (e *Engine) logIFBWait(waiting bool) {
+	e.mu.Lock()
+	first := waiting && !e.ifbWaiting
+	e.ifbWaiting = waiting
+	e.mu.Unlock()
+	if first {
+		e.log("IFB: el evento todavía no empezó", "info", "ifbErrNotStarted", nil)
+	}
+}
+
 // IFBReturnGrant pide el token del retorno (TOK-04 a TOK-06). Con refresh (ACTUALIZAR TALENT) la lista
 // de Talent puede venir vacía; al iniciar no (D-05: la 1.5 decía «RESPUESTA IFB INVÁLIDA»).
 func (e *Engine) IFBReturnGrant(refresh bool) IFBGrant {
 	body, fe := e.ifbRequest("/api/ifb/bridge-token")
 	if fe.Key != "" {
 		if !refresh {
-			e.log("IFB return no disponible: "+orStr(fe.Detail, fe.Key), "warn", "logIfbGrantFail", map[string]any{"detail": orStr(fe.Detail, fe.Key)})
+			e.logIFBWait(fe.Key == "ifbErrNotStarted")
 		}
 		return IFBGrant{IFBError: fe}
 	}
@@ -143,6 +155,7 @@ func (e *Engine) IFBReturnGrant(refresh bool) IFBGrant {
 		}
 		talent = append(talent, s)
 	}
+	e.logIFBWait(false)
 	if len(talent) == 0 && !refresh {
 		return IFBGrant{IFBError: ifbFail("ifbErrNoTalent", 0, "", nil)}
 	}
@@ -203,11 +216,4 @@ func parseLease(b []byte) IFBLease {
 func grantLooksValid(token, url string) bool {
 	u := strings.ToLower(url)
 	return len(token) > 20 && (strings.HasPrefix(u, "ws://") || strings.HasPrefix(u, "wss://"))
-}
-
-func orStr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }

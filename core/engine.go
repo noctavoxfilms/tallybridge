@@ -60,6 +60,7 @@ type Engine struct {
 	// para seguir mostrando la operación con la franja de «se cortó», en vez de volver a configurar).
 	retrying     bool
 	probing      bool
+	ifbWaiting   bool // el IFB espera que empiece el evento (ya se anotó)
 	discovering  bool
 	shuttingDown bool
 	closed       bool
