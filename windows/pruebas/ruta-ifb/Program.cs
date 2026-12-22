@@ -53,7 +53,8 @@ static class Programa
                     ("al aire: el Talent y el Director", AlAire), ("la entrada se va y vuelve", EntradaVuelve),
                     ("sin permiso de micrófono", SinPermiso), ("se cierra el programa de audio", CaeAudio),
                     ("se cierra el motor con el IFB al aire", CaeMotor), ("se cae LiveKit", CaeLiveKit),
-                    ("termina el evento", TerminaEvento), ("cambia la sala con el IFB encendido", CambiaSala),
+                    ("termina el evento", TerminaEvento), ("termina el evento y la sala queda abierta", TerminaSinAviso),
+                    ("cambia la sala con el IFB encendido", CambiaSala),
                     ("otro TallyBridge toma el retorno", OtroPuente), ("clave equivocada", ClaveMala),
                     ("se detiene mientras conecta", DetieneConectando), ("salir al aire", SalirAlAire),
                 };
@@ -412,11 +413,37 @@ static class Programa
         await AlAireYa();
         await Evento(new() { ["started"] = false });
         await Administrar("DeleteRoom", "PRUEBA-ifb-return");
-        Ver("dice que terminó, y no reintenta", await Esperar(() => I.Fase == FaseIfb.Apagado && I.Problema?.Falla == FallaIfb.EventoTerminado) && !I.EsperandoEvento);
+        // Casi siempre es al instante. Si LiveKit alcanzó a reconectar, la app lo confirma en 15 s.
+        Ver("dice que terminó, y no reintenta", await Esperar(() => I.Fase == FaseIfb.Apagado && I.Problema?.Falla == FallaIfb.EventoTerminado, 20000) && !I.EsperandoEvento);
         I.AutoInicio = true;
         Ver("con el arranque solo, espera el próximo", await Esperar(() => I.EsperandoEvento));
         await Evento(new() { ["started"] = true });
         Ver("y sale con el próximo", await Esperar(() => I.Fase == FaseIfb.Publicando && I.Problema is null));
+    }
+
+    /// LiveKit puede reconectar justo cuando TallyComm borra la sala, y la vuelve a crear: la app sigue publicando sin
+    /// evento. Acá la sala no se borra nunca, que es como queda en ese caso.
+    static async Task TerminaSinAviso()
+    {
+        var (repaso, pausa) = (Ifb.Repaso, Ifb.PausaFin);
+        try
+        {
+            (Ifb.Repaso, Ifb.PausaFin) = (3, 1500);
+            await AlAireYa();
+            await Evento(new() { ["started"] = false });
+            await Task.Delay(3200); // al menos una pregunta contestada «no iniciado», y menos de las cuatro que hacen falta
+            await Evento(new() { ["started"] = true });
+            await Task.Delay(2500);
+            Ver("TallyComm se reinicia: sigue al aire", I.Fase == FaseIfb.Publicando && I.Problema is null, I.Fase);
+            Ifb.PausaFin = 300;
+            await Evento(new() { ["started"] = false });
+            Ver("terminó de verdad: se apaga y lo dice", await Esperar(() => I.Fase == FaseIfb.Apagado && I.Problema?.Falla == FallaIfb.EventoTerminado) && !I.EsperandoEvento);
+            Ver("y sale de la sala", await Esperar(async () => await EnSala("PRUEBA-ifb-return") == 0));
+        }
+        finally
+        {
+            (Ifb.Repaso, Ifb.PausaFin) = (repaso, pausa);
+        }
     }
 
     static async Task CambiaSala()

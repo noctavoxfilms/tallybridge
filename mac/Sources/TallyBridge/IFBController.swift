@@ -510,33 +510,26 @@ final class IFBController {
             } else if state == .connected, self.phase == .reconnecting {
                 self.phase = .publishing
                 Bridge.shared.addLocal("logIfbReconnected", [:], "success")
+                // Si el evento terminó durante el corte, se nota acá y no en el próximo repaso.
+                Task { await self.refreshTalent() }
             }
         }
         ev.onDisconnect = { [weak self] err in
             guard let self, gen == self.generation, !self.stopping, self.room != nil else { return }
+            if err?.type == .roomDeleted { return self.eventEnded() }
             self.generation += 1
-            let ended = err?.type == .roomDeleted
             // Una sola línea con el motivo: antes salía además «El IFB no pudo iniciar», que confundía (ya estaba al aire).
-            if ended {
-                Bridge.shared.addLocal("ui.ifbEventEndedStripe", [:], "info")
-            } else if let e = err {
+            if let e = err {
                 Bridge.shared.addLocal("logIfbLostDetail", ["detail": e.localizedDescription], "error")
             } else {
                 Bridge.shared.addLocal("logIfbLost", [:], "error")
             }
             let gen2 = self.generation
-            if ended {
-                // El evento terminó: no insistir; con el arranque solo, esperar el próximo.
-                self.wantOn = false
-                self.problem = .eventEnded
-                self.waitingForEvent = self.autoStart
-            } else {
-                self.problem = .connectionLost(Date())
-                self.phase = .retrying
-                self.retryLogged = true
-            }
+            self.problem = .connectionLost(Date())
+            self.phase = .retrying
+            self.retryLogged = true
             Task {
-                await self.release(keep: !ended)
+                await self.release(keep: true)
                 guard gen2 == self.generation else { return }
                 self.scheduleRetry(now: false)
             }
@@ -544,6 +537,21 @@ final class IFBController {
         ev.onParticipants = { [weak self] in
             guard let self, gen == self.generation else { return }
             Task { await self.participantsChanged() }
+        }
+    }
+
+    /// El evento terminó: no insistir; con el arranque solo, esperar el próximo.
+    private func eventEnded() {
+        generation += 1
+        let gen = generation
+        Bridge.shared.addLocal("ui.ifbEventEndedStripe", [:], "info")
+        wantOn = false
+        problem = .eventEnded
+        waitingForEvent = autoStart
+        Task {
+            await self.release(keep: false)
+            guard gen == self.generation else { return }
+            self.scheduleRetry(now: false)
         }
     }
 
@@ -591,7 +599,19 @@ final class IFBController {
     private func refreshTalent() async {
         lastTalentRefresh = Date()
         let gen = generation
-        guard let g = await grantReturn(refresh: true), gen == generation, room != nil else { return }
+        guard var g = await grantReturn(refresh: true), gen == generation, room != nil else { return }
+        // El evento terminó y la sala sigue abierta: TallyComm la borra, pero si LiveKit estaba reconectando la vuelve a
+        // crear y nadie avisa (visto en el CI de Windows el 22 dic 2026). Se pregunta tres veces más antes de apagar:
+        // recién reiniciado, TallyComm contesta lo mismo unos segundos aunque el evento siga.
+        var asked = 0
+        while !g.ok, g.key == "ifbErrNotStarted" {
+            if asked == 3 { return eventEnded() }
+            asked += 1
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, gen == generation, room != nil,
+                  let again = await grantReturn(refresh: true), gen == generation, room != nil else { return }
+            g = again
+        }
         if g.ok {
             allowed = Set(g.talent)
             if talentRefreshFailed { talentRefreshFailed = false; Bridge.shared.addLocal("logIfbTalentRefreshOk", [:], "success") }

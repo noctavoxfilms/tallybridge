@@ -605,6 +605,10 @@ public sealed class Ifb
         Avisar();
     }
 
+    /// Cada cuántos segundos se repasa la lista de Talent y cuánto se espera (ms) entre las preguntas que confirman que el
+    /// evento terminó. Las pruebas los acortan.
+    public static int Repaso = 30, PausaFin = 5000;
+
     /// Mientras la ruta está al aire: la lista de Talent cada 30 s (D-19) y, si falta la entrada, probar cada 3 s.
     private async Task Vigilar(int gen)
     {
@@ -614,7 +618,7 @@ public sealed class Ifb
             await Task.Delay(3000);
             if (gen != _gen || !Publicando) return;
             if (Problema?.Falla is FallaIfb.EntradaPerdida or FallaIfb.SinPermiso) await RevisarEntradas();
-            if (s % 30 == 0) await RefrescarTalent();
+            if (s % Repaso == 0) await RefrescarTalent();
         }
     }
 
@@ -835,6 +839,7 @@ public sealed class Ifb
         {
             Fase = FaseIfb.Publicando;
             _p.AgregarLocal("logIfbReconnected", "success");
+            _ = RefrescarTalent(); // si el evento terminó durante el corte, se nota acá y no en el próximo repaso
         }
         else if (estado == "disconnected")
         {
@@ -890,6 +895,17 @@ public sealed class Ifb
         var gen = _gen;
         var g = await Pedir("ifbReturnGrant", new JsonObject { ["refresh"] = true });
         if (gen != _gen || !Publicando) return;
+        // El evento terminó y la sala sigue abierta: TallyComm la borra, pero si LiveKit estaba reconectando la vuelve a
+        // crear y nadie avisa (visto en el CI el 22 dic 2026). Se pregunta tres veces más antes de apagar: recién
+        // reiniciado, TallyComm contesta lo mismo unos segundos aunque el evento siga.
+        for (var vez = 0; !g.Ok && g.Clave == "ifbErrNotStarted"; vez++)
+        {
+            if (vez == 3) { AlCortarse("roomDeleted"); return; }
+            await Task.Delay(PausaFin);
+            if (gen != _gen || !Publicando) return;
+            g = await Pedir("ifbReturnGrant", new JsonObject { ["refresh"] = true });
+            if (gen != _gen || !Publicando) return;
+        }
         if (!g.Ok)
         {
             // La falla se ve en el registro, una vez por serie. Sigue la lista que había.
