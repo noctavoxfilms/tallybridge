@@ -38,11 +38,16 @@ add_executable(pruebas pruebas.cpp)
 if(MSVC)
   foreach(t tallybridge-ifb pruebas)
     target_compile_options(${t} PRIVATE /W3 /utf-8 /EHsc)
-    target_compile_definitions(${t} PRIVATE _WIN32_WINNT=0x0A00 _USE_MATH_DEFINES)
+    target_compile_definitions(${t} PRIVATE _WIN32_WINNT=0x0A00 _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
   endforeach()
   target_link_libraries(tallybridge-ifb PRIVATE avrt ole32 propsys)
+  # livekit.dll usa el runtime de Visual C++ y un Windows recién instalado puede no tenerlo: va al lado del programa
+  # (Microsoft permite distribuir esas DLL así). Tiene que ser el mismo para los dos, por eso no va incorporado (/MT).
+  set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+  include(InstallRequiredSystemLibraries)
   add_custom_command(TARGET tallybridge-ifb POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    ${livekit_sdk_SOURCE_DIR}/bin/livekit.dll ${livekit_sdk_SOURCE_DIR}/bin/livekit_ffi.dll $<TARGET_FILE_DIR:tallybridge-ifb>)
+    ${livekit_sdk_SOURCE_DIR}/bin/livekit.dll ${livekit_sdk_SOURCE_DIR}/bin/livekit_ffi.dll ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
+    $<TARGET_FILE_DIR:tallybridge-ifb>)
 else()
   target_compile_options(tallybridge-ifb PRIVATE -Wall)
   target_compile_options(pruebas PRIVATE -Wall)

@@ -128,7 +128,9 @@ private:
         bool open = false;
         try {
             ComPtr<IMMDevice> dev;
-            check(enumerator()->GetDevice(wide(cfg_.id).c_str(), &dev), "GetDevice");
+            HRESULT got = enumerator()->GetDevice(wide(cfg_.id).c_str(), &dev);
+            if (got == E_INVALIDARG) got = HRESULT_FROM_WIN32(ERROR_NOT_FOUND); // un id que no es de Windows
+            check(got, "GetDevice");
             ComPtr<IMMEndpoint> ep;
             EDataFlow flow = eCapture;
             if (SUCCEEDED(dev.As(&ep))) ep->GetDataFlow(&flow);

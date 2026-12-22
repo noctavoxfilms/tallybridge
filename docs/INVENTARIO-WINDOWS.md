@@ -5,7 +5,8 @@ contra la app de Windows (`windows/TallyBridge`, rama `v2-nativa`). La especific
 ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que solo existe en macOS.
 
 - La parte A (el motor) es el mismo código en Go en las dos apps: lo que hace el motor cuenta para Windows.
-- La parte C (IFB) falta entera en Windows.
+- La parte C (IFB): el programa del audio (`windows/ifb`) ya captura, mezcla, publica y recibe el Cue, probado en Windows
+  con LiveKit local (22 dic 2026). Falta la app: la columna, los permisos y la bandeja.
 - **Probada** quiere decir probada en la laptop de pruebas (Windows 11 Pro 25H2) con la Osee real y TallyComm.
 - **Hecha** quiere decir que el código está pero no se probó en Windows.
 

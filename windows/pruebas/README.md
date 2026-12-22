@@ -52,6 +52,24 @@ Así se confirmó el congelamiento del 22 dic 2026: con .NET 8 la app se congela
 nuestro código: ahí la lista de objetos de WinUI no lleva candado, y desde .NET 9 sí. Con .NET 10 pasó 3 minutos con la
 misma exigencia. La memoria se estabiliza en unos 100 MB (4.500 cortes, `LEER=0 GC=normal`).
 
+## El IFB (`tallybridge-ifb.exe`, en `windows/ifb`)
+
+El audio va en un programa aparte, con el mismo protocolo del motor. Usa el SDK oficial de LiveKit para C++ (1.13.2) y la
+mezcla de la Mac portada a C++ (`mezcla.hpp`): si se cambia un valor en un lado, se cambia en el otro.
+
+- **La mezcla:** `pruebas.exe`, las mismas pruebas de la Mac. El 22 dic 2026 se comparó además muestra por muestra con la
+  de Swift, con el duck, el Cue y el limitador trabajando: diferencia máxima 0,000001.
+- **De punta a punta, sin equipos:** `ifb/prueba.py <tallybridge-ifb> <simular> <livekit-server>` (unos 25 s). LiveKit
+  local, TallyComm simulado, y tres copias del programa: el puente, un Talent y un Director. Mira niveles, cortes, que un
+  desconocido no oiga, el duck, el lease, un Talent quitado y devuelto, la caída del servidor y los errores. Corre en
+  GitHub (trabajo «ifb») y en la Mac: `cmake -S windows/ifb -B <carpeta> && cmake --build <carpeta>`.
+- **Con el evento real:** `ifb/real.ps1`, en la sesión de quien está sentado en la laptop. Por Windows App no se ven las
+  entradas de audio; sin nadie sentado se puede tomar «de vuelta» una salida (`inputs` con `outputs: true`).
+
+Tres cosas del SDK de C++ (1.13.2, iguales en la 1.15.0) que el código rodea: `onTrackPublished` llega sin la
+publicación, al avisar una desuscripción le dice al servidor que ya no quiere la pista, y dentro de un aviso no se le puede
+pedir nada (se traba). Además `livekit.dll` necesita el runtime de Visual C++: el armado lo deja al lado.
+
 ## Al salir
 
 Al salir, el registro de la app anota lo que hace el motor («motor al salir: TALLY cam2+4 CLEAR → OK») y con qué

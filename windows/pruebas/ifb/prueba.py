@@ -191,7 +191,7 @@ try:
     r = director("publish", livekitUrl="ws://127.0.0.1:7999", token="x" * 30, trackName="x", talent=[])
     revisar(not r["ok"] and r["error"], "sin servidor, dice por qué", r.get("error", ""))
     r = puente("capture", id="no-existe")
-    revisar(not r["ok"] and r.get("kind") in ("notFound", "failed"), "una entrada que no existe", json.dumps(r, ensure_ascii=False))
+    revisar(not r["ok"] and r.get("kind") == "notFound", "una entrada que no existe", json.dumps(r, ensure_ascii=False))
     i = director.mandar("publish", {"livekitUrl": "ws://10.255.255.1:7880", "token": "x" * 30})  # no contesta: se cancela
     time.sleep(0.5)
     t = time.time()
