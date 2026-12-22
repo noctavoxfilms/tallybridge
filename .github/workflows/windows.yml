@@ -60,6 +60,28 @@ jobs:
           Stop-Process $s
           exit $r
 
+  # El audio del IFB (tallybridge-ifb.exe) con el SDK de LiveKit para C++. Aparte de la app hasta que quede integrado.
+  ifb:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar
+        shell: pwsh
+        run: |
+          cmake -S windows/ifb -B ifb-build -A x64
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build ifb-build --config Release --parallel
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Pruebas de la mezcla
+        run: ifb-build/Release/pruebas.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tallybridge-ifb-x64-prueba
+          path: |
+            ifb-build/Release/*.exe
+            ifb-build/Release/*.dll
+          retention-days: 7
+
   app:
     runs-on: windows-2022
     steps:
