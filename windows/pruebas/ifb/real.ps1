@@ -1,7 +1,8 @@
 # El IFB con el evento real de la configuración de esta laptop: pide el permiso con el motor, toma una entrada y publica
 # para los Talent del evento. Corre en la sesión de quien está sentado (por Windows App no se ven las entradas):
 #   correr.sh en-sesion.ps1 con este archivo; __MODO__ = mirar | publicar, __ENTRADA__ = parte del nombre (vacío: la
-#   predeterminada), __CANAL__, __ESTEREO__ = 0 | 1, __SEG__.
+#   predeterminada; tono: un tono de 440 Hz en vez de una entrada), __CANAL__, __ESTEREO__ = 0 | 1, __SEG__.
+# Mientras publica, atiende el Cue del Director como la app: el botón del Director funciona.
 # Nunca muestra la clave de la API ni el token.
 $base = "$env:USERPROFILE\Downloads\TallyBridge-pruebas"
 function Abrir($exe) {
@@ -31,17 +32,29 @@ try {
   if (-not $g.ok) { "Sin permiso: $($g.key) $($g.status)"; return }
   "Permiso para la sala $($g.room). Talent: $($g.talent -join ', ')"
   if ('__MODO__' -ne 'publicar') { return }
-  $e = $entradas | Where-Object { if ('__ENTRADA__') { $_.name -like '*__ENTRADA__*' } else { $_.default } } | Select-Object -First 1
-  if (-not $e) { 'No está esa entrada.'; return }
-  $c = Llamar $ifb 'capture' @{ id = $e.id; channel = [int]'__CANAL__'; stereo = ('__ESTEREO__' -eq '1') }
-  "Entrada: $($e.name) → $(if ($c.ok) { "$($c.result.channels) canales a $($c.result.rate) Hz" } else { "$($c.kind) $($c.error)" })"
+  if ('__ENTRADA__' -eq 'tono') { [void](Llamar $ifb 'capture' @{ tone = 440; db = -20 }); 'Entrada: tono de 440 Hz' }
+  else {
+    $e = $entradas | Where-Object { if ('__ENTRADA__') { $_.name -like '*__ENTRADA__*' } else { $_.default } } | Select-Object -First 1
+    if (-not $e) { 'No está esa entrada.'; return }
+    $c = Llamar $ifb 'capture' @{ id = $e.id; channel = [int]'__CANAL__'; stereo = ('__ESTEREO__' -eq '1') }
+    "Entrada: $($e.name) → $(if ($c.ok) { "$($c.result.channels) canales a $($c.result.rate) Hz" } else { "$($c.kind) $($c.error)" })"
+  }
   $r = Llamar $ifb 'publish' @{ livekitUrl = $g.livekitUrl; token = $g.token; trackName = $g.trackName; talent = @($g.talent) }
   if (-not $r.ok) { "No publicó: $($r.error)"; return }
   'Publicando.'
-  for ($t = 0; $t -lt [int]'__SEG__'; $t += 2) {
-    Start-Sleep 2
-    $v = (Llamar $ifb 'levels').result
-    '{0,3} s  entra {1:0.0}  pico {2:0.0}  sale {3:0.0} dBFS  cortes {4}  atraso {5:0.0} ms' -f ($t + 2), $v.programUnducked, $v.programPeak, $v.output, $v.health.programCuts, $v.health.maxLateMs
+  $q = (Llamar $motor 'ifbCueGrant').result
+  if ($q.ok) { $k = Llamar $ifb 'cueConnect' @{ livekitUrl = $q.livekitUrl; token = $q.token; trackName = $q.trackName; director = '' }; "Cue: $(if ($k.ok) { 'listo' } else { $k.error })" }
+  else { "Cue: $($q.key) $($q.status)" }
+  $dirige = ''; $reloj = [Diagnostics.Stopwatch]::StartNew(); $sigue = 2
+  while ($reloj.Elapsed.TotalSeconds -lt [int]'__SEG__') {
+    $l = (Llamar $motor 'ifbCueLease').result
+    $ahora = if ($l.active) { $l.identity } else { '' }
+    if ($ahora -ne $dirige) { $dirige = $ahora; [void](Llamar $ifb 'cueDirector' @{ director = $dirige }); '{0,5:0.0} s  Director: {1}' -f $reloj.Elapsed.TotalSeconds, $(if ($dirige) { "habla $dirige" } else { 'soltó' }) }
+    if ($reloj.Elapsed.TotalSeconds -ge $sigue) {
+      $sigue += 2; $v = (Llamar $ifb 'levels').result
+      '{0,5:0.0} s  entra {1:0.0}  sale {2:0.0} dBFS  Director {3:0.0}{4}  cortes {5}  atraso {6:0.0} ms' -f $reloj.Elapsed.TotalSeconds, $v.programUnducked, $v.output, $v.cue, $(if ($v.ducked) { ' (programa bajo)' }), $v.health.programCuts, $v.health.maxLateMs
+    }
+    Start-Sleep -Milliseconds $(if ($dirige) { 250 } else { 700 })
   }
 } finally {
   $ifb.StandardInput.Close(); $motor.StandardInput.Close()
