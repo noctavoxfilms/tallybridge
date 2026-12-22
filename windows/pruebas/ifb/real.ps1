@@ -1,9 +1,10 @@
 # El IFB con el evento real de la configuración de esta laptop: pide el permiso con el motor, toma una entrada y publica
-# para los Talent del evento. Corre en la sesión de quien está sentado (por Windows App no se ven las entradas):
-#   correr.sh en-sesion.ps1 con este archivo; __MODO__ = mirar | publicar, __ENTRADA__ = parte del nombre (vacío: la
-#   predeterminada; tono: un tono de 440 Hz en vez de una entrada), __CANAL__, __ESTEREO__ = 0 | 1, __SEG__.
+# para los Talent del evento. Se corre directo por SSH (correr.sh): ahí se ven las entradas reales; en la sesión de Windows
+# App no. Antes, reemplazar: __MODO__ = mirar | publicar, __ENTRADA__ = parte del nombre (vacío: la predeterminada; tono:
+# un tono de 440 Hz), __CANAL__, __ESTEREO__ = 0 | 1, __SEG__.
 # Mientras publica, atiende el Cue del Director como la app: el botón del Director funciona.
 # Nunca muestra la clave de la API ni el token.
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $base = "$env:USERPROFILE\Downloads\TallyBridge-pruebas"
 function Abrir($exe) {
   $i = New-Object Diagnostics.ProcessStartInfo $exe
@@ -45,11 +46,12 @@ try {
   $q = (Llamar $motor 'ifbCueGrant').result
   if ($q.ok) { $k = Llamar $ifb 'cueConnect' @{ livekitUrl = $q.livekitUrl; token = $q.token; trackName = $q.trackName; director = '' }; "Cue: $(if ($k.ok) { 'listo' } else { $k.error })" }
   else { "Cue: $($q.key) $($q.status)" }
-  $dirige = ''; $reloj = [Diagnostics.Stopwatch]::StartNew(); $sigue = 2
-  while ($reloj.Elapsed.TotalSeconds -lt [int]'__SEG__') {
+  $dirige = ''; $solto = 0; $reloj = [Diagnostics.Stopwatch]::StartNew(); $sigue = 2
+  # Si el Director habló, termina 40 s después de que suelte por última vez.
+  while ($reloj.Elapsed.TotalSeconds -lt [int]'__SEG__' -and ($dirige -or -not $solto -or $reloj.Elapsed.TotalSeconds - $solto -lt 40)) {
     $l = (Llamar $motor 'ifbCueLease').result
     $ahora = if ($l.active) { $l.identity } else { '' }
-    if ($ahora -ne $dirige) { $dirige = $ahora; [void](Llamar $ifb 'cueDirector' @{ director = $dirige }); '{0,5:0.0} s  Director: {1}' -f $reloj.Elapsed.TotalSeconds, $(if ($dirige) { "habla $dirige" } else { 'soltó' }) }
+    if ($ahora -ne $dirige) { $dirige = $ahora; if (-not $dirige) { $solto = $reloj.Elapsed.TotalSeconds }; [void](Llamar $ifb 'cueDirector' @{ director = $dirige }); '{0,5:0.0} s  Director: {1}' -f $reloj.Elapsed.TotalSeconds, $(if ($dirige) { "habla $dirige" } else { 'soltó' }) }
     if ($reloj.Elapsed.TotalSeconds -ge $sigue) {
       $sigue += 2; $v = (Llamar $ifb 'levels').result
       '{0,5:0.0} s  entra {1:0.0}  sale {2:0.0} dBFS  Director {3:0.0}{4}  cortes {5}  atraso {6:0.0} ms' -f $reloj.Elapsed.TotalSeconds, $v.programUnducked, $v.output, $v.cue, $(if ($v.ducked) { ' (programa bajo)' }), $v.health.programCuts, $v.health.maxLateMs

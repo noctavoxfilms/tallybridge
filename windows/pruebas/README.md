@@ -63,8 +63,13 @@ mezcla de la Mac portada a C++ (`mezcla.hpp`): si se cambia un valor en un lado,
   local, TallyComm simulado, y tres copias del programa: el puente, un Talent y un Director. Mira niveles, cortes, que un
   desconocido no oiga, el duck, el lease, un Talent quitado y devuelto, la caída del servidor y los errores. Corre en
   GitHub (trabajo «ifb») y en la Mac: `cmake -S windows/ifb -B <carpeta> && cmake --build <carpeta>`.
-- **Con el evento real:** `ifb/real.ps1`, en la sesión de quien está sentado en la laptop. Por Windows App no se ven las
-  entradas de audio; sin nadie sentado se puede tomar «de vuelta» una salida (`inputs` con `outputs: true`).
+- **Con el evento real:** `./correr.sh ifb/real.ps1` después de reemplazar `__MODO__`, `__ENTRADA__`, etc. con `sed`. Atiende
+  también el Cue: el botón del Director funciona. Hay que correrlo directo por SSH, no con `en-sesion.ps1`: por SSH se ven
+  las entradas reales de la laptop (el micrófono Realtek) y en la sesión de Windows App no aparece ninguna.
+- **Un evento completo automático**, con el Samsung como Talent: `pruebas/estudio/README.md`.
+
+Probado el 22 dic 2026 con el servidor real: un tono desde la laptop a la app 2.2.8 del Samsung, y Javier hablando cinco
+veces desde el Director del iPhone (el programa baja y vuelve, sin cortes). El micrófono de la laptop, solo medido.
 
 Dos fallas del SDK de C++ (vistas en el código de la 1.13.2 y de la 1.15.0) que el nuestro rodea: `onTrackPublished` llega
 sin la publicación, y al avisar una desuscripción le dice al servidor que ya no quiere la pista. Además, dentro de un aviso

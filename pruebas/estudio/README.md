@@ -11,7 +11,7 @@ y termina; en el Talent se mide el sonido que llega (nivel, tono, huecos). Unos 
 `--fotos <carpeta>` guarda las pantallas; `--mantener` deja todo abierto. El `tallybridge-ifb` de la Mac se arma con
 `cmake -S windows/ifb -B <carpeta> && cmake --build <carpeta>`. Manda un tono de 440 Hz: el teléfono suena.
 
-No prueba la app instalada (usa el Chrome del teléfono) ni un micrófono de verdad.
+No prueba la app instalada (usa el Chrome del teléfono) ni un micrófono de verdad: para eso, `windows/pruebas/ifb/real.ps1`.
 
 ## El teléfono por Wi-Fi (Samsung Galaxy A13, vinculado el 22 dic 2026)
 
