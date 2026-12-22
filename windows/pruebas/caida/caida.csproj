@@ -10,6 +10,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\TallyBridge\Motor.cs;..\..\TallyBridge\Puente.cs;..\..\TallyBridge\Idioma.cs;..\..\TallyBridge\Prueba.cs" />
+    <Compile Include="..\..\TallyBridge\Motor.cs;..\..\TallyBridge\Puente.cs;..\..\TallyBridge\Idioma.cs;..\..\TallyBridge\Prueba.cs;..\comun\Bucle.cs" />
   </ItemGroup>
 </Project>

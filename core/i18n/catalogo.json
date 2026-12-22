@@ -557,7 +557,20 @@
   "hint.roland.map": "Entradas físicas que informa Smart Tally. Se asignan solas al conectar; puedes cambiarlas.",
   "hint.osee.map": "Entradas físicas: de 1 a 4 en Deck y Duet, de 1 a 8 en Duet 8 ISO. Se asignan solas al conectar; puedes cambiarlas.",
   "hint.rgblink.map": "La entrada 1 es el botón 1 del RGBlink, y así. Se asignan solas al conectar; puedes cambiarlas.",
-  "hint.avmatrix.map": "Entradas físicas que informa la switcher. Se asignan solas al conectar; puedes cambiarlas."
+  "hint.avmatrix.map": "Entradas físicas que informa la switcher. Se asignan solas al conectar; puedes cambiarlas.",
+  "ui.openSettings.win": "Abrir Configuración",
+  "ui.ifbInputsTitle.win": "Entradas de audio de este equipo",
+  "ui.ifbNoInputs.win": "Este equipo no tiene entradas de audio.",
+  "ui.ifbGuide1.win": "Arma una mezcla auxiliar sin el micrófono del Talent y conéctala a una interfaz de audio de este equipo. Sirve con cualquier switcher.",
+  "ui.ifbGuide2.win": "Algunas switchers aparecen en Windows como un micrófono. Suelen mandar el programa completo, así que sirven cuando la voz del Talent no entra a esa switcher.",
+  "ui.ifbGuide3.win": "Arma una salida de audio sin el micrófono del Talent. Si corre en este mismo equipo, recíbela con un cable de audio virtual, como VB-CABLE.",
+  "ui.ifbMicDeniedStripe.win": "Windows no deja que TallyBridge use la entrada de audio: el Talent oye solo el cue del director. Actívala en Configuración, Privacidad y seguridad, Micrófono.",
+  "logIfbMicDenied.win": "IFB iniciado sin programa: Windows no deja leer {input}",
+  "ui.ifbEngineCrashed": "El programa de audio del IFB se cerró solo (código {code}). TallyBridge lo abre de nuevo.",
+  "ui.ifbEngineGaveUp": "El programa de audio del IFB se cerró varias veces seguidas. El Talent no recibe nada; el tally sigue igual.",
+  "ui.ifbEngineWontOpen": "No se pudo abrir el programa de audio del IFB: {error}",
+  "ui.ifbTakenOver": "Otro TallyBridge encendió el IFB de este evento, así que este se apagó.",
+  "ui.ifbListenFailed": "No se pudo abrir la salida de audio: {detail}"
  },
  "en": {
   "disconnected": "DISCONNECTED",
@@ -1117,6 +1130,19 @@
   "hint.roland.map": "Physical inputs reported by Smart Tally. They are mapped when you connect; you can change them.",
   "hint.osee.map": "Physical inputs: 1 to 4 on Deck and Duet, 1 to 8 on Duet 8 ISO. They are mapped when you connect; you can change them.",
   "hint.rgblink.map": "Input 1 is button 1 on the RGBlink, and so on. They are mapped when you connect; you can change them.",
-  "hint.avmatrix.map": "Physical inputs reported by the switcher. They are mapped when you connect; you can change them."
+  "hint.avmatrix.map": "Physical inputs reported by the switcher. They are mapped when you connect; you can change them.",
+  "ui.openSettings.win": "Open Settings",
+  "ui.ifbInputsTitle.win": "Audio inputs on this PC",
+  "ui.ifbNoInputs.win": "This PC has no audio inputs.",
+  "ui.ifbGuide1.win": "Build an aux mix without the Talent’s microphone and connect it to an audio interface on this PC. Works with any switcher.",
+  "ui.ifbGuide2.win": "Some switchers show up in Windows as a microphone. They usually send the full program, so they work when the Talent’s voice does not go into that switcher.",
+  "ui.ifbGuide3.win": "Build an audio output without the Talent’s microphone. If it runs on this same PC, receive it with a virtual audio cable such as VB-CABLE.",
+  "ui.ifbMicDeniedStripe.win": "Windows does not let TallyBridge use the audio input: Talent only hears the director cue. Turn it on in Settings, Privacy & security, Microphone.",
+  "logIfbMicDenied.win": "IFB started without program audio: Windows blocks {input}",
+  "ui.ifbEngineCrashed": "The IFB audio program closed by itself (code {code}). TallyBridge is opening it again.",
+  "ui.ifbEngineGaveUp": "The IFB audio program closed several times in a row. Talent hears nothing; the tally keeps working.",
+  "ui.ifbEngineWontOpen": "Couldn’t open the IFB audio program: {error}",
+  "ui.ifbTakenOver": "Another TallyBridge started this event’s IFB, so this one was turned off.",
+  "ui.ifbListenFailed": "Couldn’t open the audio output: {detail}"
  }
 }

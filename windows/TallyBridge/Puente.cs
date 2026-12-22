@@ -175,7 +175,7 @@ public sealed class Puente
 
     private Motor AbrirMotor()
     {
-        var motor = new Motor(_versionApp);
+        var motor = new Motor(Motor.Principal, "-version", _versionApp);
         _motor = motor;
         motor.Evento += ev => _enCola(() =>
         {
@@ -248,7 +248,7 @@ public sealed class Puente
 
     /// Solo lo que dice Windows («El sistema no puede encontrar el archivo especificado»): el mensaje de .NET
     /// trae además las rutas completas y no entra en la franja.
-    private static string TextoDeSistema(Exception ex) =>
+    public static string TextoDeSistema(Exception ex) =>
         (ex is Win32Exception w ? new Win32Exception(w.NativeErrorCode).Message : ex.Message).Trim().TrimEnd('.');
 
     private void AnotarCaida()
@@ -526,6 +526,9 @@ public sealed class Puente
         if (_motor is null) throw new MotorException(MotorException.Falla);
         return await _motor.Llamar(metodo, args);
     }
+
+    /// Los pedidos del IFB a TallyComm los hace el motor (core/ifb.go); el resto es de Ifb.cs.
+    public Task<JsonNode?> PedirIfb(string metodo, JsonObject? args = null) => Llamar(metodo, args);
 
     public async void Conectar(Marca m, string host, int? puerto, int? entradas)
     {

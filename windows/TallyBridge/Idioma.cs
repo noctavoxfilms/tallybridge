@@ -104,9 +104,11 @@ public static class Idioma
         Cambio?.Invoke();
     }
 
+    /// Si el texto nombra la Mac, el catálogo trae otro para Windows con la misma clave y «.win».
     public static string? Texto(string clave)
     {
         var d = Codigo == "es" ? _es : _en;
+        if (d.TryGetValue(clave + ".win", out var w)) return w;
         if (d.TryGetValue(clave, out var v)) return v;
         return _es.TryGetValue(clave, out var e) ? e : null;
     }
@@ -223,7 +225,8 @@ public static class J
 /// %LOCALAPPDATA%\TallyBridge\ajustes.txt, una línea «clave=valor» por ajuste.
 public static class Ajustes
 {
-    private static readonly string Archivo = Path.Combine(
+    /// Las pruebas lo cambian para no tocar los ajustes de nadie.
+    public static string Archivo = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TallyBridge", "ajustes.txt");
 
     private static Dictionary<string, string> Todos()
