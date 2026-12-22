@@ -1,0 +1,67 @@
+name: Certificación de la Store
+
+# Las mismas pruebas que hace la Microsoft Store al recibir el paquete (Windows App Certification Kit). La llama
+# windows.yml después de armar el paquete; al cambiar este archivo corre sola con el último paquete armado.
+on:
+  workflow_call:
+    inputs:
+      corrida:
+        type: string
+        required: true
+  push:
+    branches: [v2-nativa]
+    paths: ['.github/workflows/certificacion.yml']
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  certificacion:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Bajar el paquete
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORRIDA: ${{ inputs.corrida }}
+        run: |
+          r=${CORRIDA:-$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=TallyBridge-Store-x64" -q '[.artifacts[]|select(.expired|not)][0].workflow_run.id')}
+          echo "corrida $r"
+          gh run download "$r" -R "$GITHUB_REPOSITORY" -n TallyBridge-Store-x64 -D listo
+      # Se firma acá, con un certificado que nace y muere con esta máquina de GitHub.
+      - name: Certificación
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $c -FilePath c.cer | Out-Null
+          Import-Certificate -FilePath c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Import-Certificate -FilePath c.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $st = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName)[-1].FullName
+          Copy-Item listo\TallyBridge-Store-x64.msix firmado.msix
+          & $st sign /fd SHA256 /sha1 $c.Thumbprint firmado.msix
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem listo -Filter '*WindowsAppRuntime*' | ForEach-Object { try { Add-AppxPackage $_.FullName } catch { "$($_.Exception.Message)" } }
+          $ErrorActionPreference = 'Continue'
+          $ac = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          & $ac reset
+          & $ac test -appxpackagepath "$pwd\firmado.msix" -reportoutputpath "$pwd\informe.xml"
+          "appcert: $LASTEXITCODE"
+          if (-not (Test-Path informe.xml)) { throw 'no hubo informe' }
+          [xml]$i = Get-Content informe.xml
+          "Resultado general: $($i.REPORT.OVERALL_RESULT)"
+          $malas = 0
+          foreach ($r in $i.SelectNodes('//REQUIREMENT')) { foreach ($t in $r.SelectNodes('TEST')) {
+            $res = $t.SelectSingleNode('RESULT').InnerText.Trim()
+            '{0,-8} {1} (opcional: {2})' -f $res, $t.NAME, $t.OPTIONAL
+            if ($res -eq 'FAIL' -and $t.OPTIONAL -ne 'TRUE') { $malas++ }
+            foreach ($s in $t.SelectNodes('MESSAGES/MESSAGE')) { '         ' + $s.TEXT } } }
+          exit $malas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: certificacion
+          path: informe.xml
+          retention-days: 14

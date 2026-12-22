@@ -11,6 +11,9 @@
          Visto en la laptop el 22 dic 2026 (ComWrappers.DetachNonPromotedObjects). Desde .NET 9 lleva candado. -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <!-- En el paquete, Windows 10 2004: desde ahí la configuración de la 1.5 se comparte de la misma forma en todos. Pisa
+         lo que diga el manifiesto. -->
+    <TargetPlatformMinVersion Condition="'$(Paquete)' == 'true'">10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>TallyBridge</RootNamespace>
     <AssemblyName>TallyBridge</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
