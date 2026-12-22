@@ -227,6 +227,7 @@ async function conApp(dir, tal, SALA, CLAVE) {
   await espera(1000); await programa('al Talent le llega el programa')
   revisar(await hasta(() => dir.js('ifbBridgeReady')), 'el Director ya puede dar Cue')
   await app('aire', 'PUBLICANDO', 'Escuchando el retorno: 1', 'Tali')
+  await app('angosta', 'PUBLICANDO', 'Escuchando el retorno: 1', 'Detener IFB')
 
   await dir.raton('mousePressed', '#talent-cue-btn')
   revisar(await hasta(() => dir.js('talentCueActive'), 12000), 'el Director manda Cue'); revisar(await estado('cue-active', 5000), 'el Talent ve que habla el Director')
@@ -238,17 +239,19 @@ async function conApp(dir, tal, SALA, CLAVE) {
 
   await app('sin-entrada', 'PUBLICANDO', 'Desconectada a las', 'El Talent no recibe programa', 'Elegir otra entrada')
   const m = await tal.js(MEDIR(1000)); revisar(m && m.db < -80, 'sin la entrada, el Talent queda en silencio', dB(m))
-  await app('sin-permiso', 'PUBLICANDO', 'no deja que TallyBridge use', 'Abrir Ajustes')
+  await app('sin-permiso', 'PUBLICANDO', 'no deja que TallyBridge use', 'Abrir Configuración')
   await app('con-entrada', 'PUBLICANDO'); await programa('la entrada vuelve y el programa también')
-  await app('bandeja', 'Detener IFB')
+  await app('oculta', 'aviso: ', 'PUBLICANDO'); await programa('con la ventana oculta y de vuelta, sigue sonando')
+  await app('bandeja', 'Detener IFB'); revisar(await estado('waiting-source', 8000), 'se detiene el IFB desde la bandeja y el Talent lo ve')
+  await app('otra-vez', 'PUBLICANDO'); revisar(await estado('receiving', 10000), 'y se vuelve a iniciar')
   await app('se-cae-el-audio'); await espera(1500); revisar(await estado('receiving', 20000), 'el audio se cae y la app lo levanta sola')
   await espera(1500); await programa('y vuelve a sonar')
 
   await dir.tocar('.ec-end'); revisar(await estado('waiting-connection'), 'termina el evento'); await espera(1500)
   await app('fin', 'El evento terminó')
 
-  await hasta(() => dir.donde('.ec-start'), 8000); await dir.tocar('.ec-start'); await app('de-nuevo')
-  revisar(await estado('receiving', 20000), 'otro evento: se inicia el IFB de nuevo')
+  await hasta(() => dir.donde('.ec-start'), 8000); await dir.tocar('.ec-start'); await app('de-nuevo', 'PUBLICANDO', 'no se manda')
+  revisar(await estado('receiving', 20000), 'otro evento, solo con el Cue: se inicia el IFB de nuevo')
   await hasta(() => dir.js('ifbBridgeReady')); await app('salir', 'cerrada')
   revisar(await estado('waiting-source', 8000), 'se sale de la app al aire y el Talent lo ve', await tal.texto('#tal-state'))
   revisar(await hasta(() => dir.js('!ifbBridgeReady'), 8000), 'y el Director ya no puede dar Cue'); await cerrarApp()

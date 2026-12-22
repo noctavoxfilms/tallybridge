@@ -1,5 +1,5 @@
 # Funciones para mirar y apretar la ventana de TallyBridge desde un guion que corre en la sesión de Javier (sesion.sh las
-# pone adelante): App, Principal, Foto <archivo>, FotoMenu <archivo>, Textos, Ifb, Toca '<nombre*>'. Nunca escriben claves.
+# pone adelante): App, Principal, Foto <archivo>, FotoMenu <archivo>, Textos, Ifb, Toca '<nombre*>', Tamano <ancho> <alto>, Aviso <título> <segundos>. Nunca escriben claves.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -15,6 +15,7 @@ public static class W {
   }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
@@ -61,6 +62,21 @@ function FotoMenu($nombre) {
   if (-not $v) { 'sin menú'; return }
   $b = New-Object Drawing.Bitmap ($v.R - $v.L), ($v.B - $v.T); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($v.L, $v.T, 0, 0, $b.Size); $g.Dispose()
   $b.Save("$env:TEMP\$nombre", [Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); "menú: $($v.R - $v.L)x$($v.B - $v.T)"
+}
+function Tamano($ancho, $alto) { [W]::SetWindowPos((Principal).H, [IntPtr]::Zero, 0, 0, $ancho, $alto, 0x16) | Out-Null }
+# El aviso de Windows que lleva este título, si aparece en esos segundos. De los avisos de otras apps no se lee ni escribe nada.
+function Aviso($titulo, $segundos) {
+  $A = [System.Windows.Automation.AutomationElement]; $si = [System.Windows.Automation.Condition]::TrueCondition
+  $c = New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'Windows.UI.Core.CoreWindow')
+  $t = [Diagnostics.Stopwatch]::StartNew()
+  while ($t.Elapsed.TotalSeconds -lt $segundos) {
+    foreach ($v in $A::RootElement.FindAll('Children', $c)) {
+      $x = @($v.FindAll('Descendants', $si) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+      if ($x -contains $titulo) { 'aviso: ' + ($x -join ' / '); return }
+    }
+    Start-Sleep -Milliseconds 200
+  }
+  "sin aviso: $titulo"
 }
 # Los textos de la columna del IFB (la ventana ancha).
 function Ifb { $x = (Principal).R.L + 780; ((Todos | ForEach-Object { $_.Current } | Where-Object { $_.Name -and $_.BoundingRectangle.Left -gt $x } | ForEach-Object { $_.Name }) -join ' / ') }

@@ -19,6 +19,14 @@ root-1|CABLE Output (VB-Audio Virtual Cable)|2|root|1|-20
 [IO.File]::WriteAllText("$env:TEMP\tb-entradas.txt", $lista.Replace("`r", ''), (New-Object Text.UTF8Encoding $false))
 Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb, simular -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$base*" } | Stop-Process -Force
 Start-Sleep 1
+# Los ajustes de la app (idioma, tamaño, entrada elegida) son siempre los mismos: con SIM=1 o 2 se apartan los de Javier y
+# se empieza con unos limpios. Vuelven a su lugar con SIM=0 o al terminar el estudio (app-laptop.sh cerrar).
+$aj = "$env:LOCALAPPDATA\TallyBridge\ajustes.txt"; $apartados = "$base\ajustes-de-javier.txt"
+if ('__SIM__' -eq '0') { if (Test-Path $apartados) { Move-Item $apartados $aj -Force } }
+else {
+  if (-not (Test-Path $apartados) -and (Test-Path $aj)) { Copy-Item $aj $apartados }
+  [IO.File]::WriteAllText($aj, "idioma=es`navisoBandeja=1`nventana=156,24,1200,748`n", (New-Object Text.UTF8Encoding $false))
+}
 $f = "$env:TEMP\tb-abrir-ifb.ps1"
 $antes = ''
 if ('__SIM__' -eq '1') {
@@ -36,7 +44,8 @@ $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -Wi
 $q = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive
 Register-ScheduledTask -TaskName 'TallyBridge-pruebas-ifb' -Action $a -Principal $q -Force | Out-Null
 Start-ScheduledTask -TaskName 'TallyBridge-pruebas-ifb'
-Start-Sleep 7
+for ($i = 0; $i -lt 50 -and -not (Get-Process tallybridge-ifb -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
+Start-Sleep 2
 Unregister-ScheduledTask -TaskName 'TallyBridge-pruebas-ifb' -Confirm:$false
 Remove-Item $f -ErrorAction SilentlyContinue
 Get-Process TallyBridge, tallybridge-motor, tallybridge-ifb -ErrorAction SilentlyContinue | ForEach-Object { '{0} (pid {1}) {2:N0} MB' -f $_.ProcessName, $_.Id, ($_.WorkingSet64 / 1MB) }

@@ -12,10 +12,12 @@ y termina; en el Talent se mide el sonido que llega (nivel, tono, huecos). Unos 
 `--fotos <carpeta>` guarda las pantallas; `--mantener` deja todo abierto. El `tallybridge-ifb` de la Mac se arma con
 `cmake -S windows/ifb -B <carpeta> && cmake --build <carpeta>`. Manda un tono de 440 Hz: el teléfono suena.
 
-**Con `--app`** (alrededor de un minuto), la app `app20` de la laptop entra a ese evento con una configuración aparte y
-una entrada de audio de mentira: espera el evento, publica sola, Cue, pausa, la entrada que se desenchufa, sin permiso de
-micrófono, la bandeja, el programa del audio que se cae, el fin, un segundo evento y salir al aire. En cada momento se lee
-lo que dice la ventana y se mide lo que oye el Talent. `app-laptop.sh` traduce cada momento a una orden de
+**Con `--app`** (alrededor de un minuto y medio), la app `app20` de la laptop entra a ese evento con una configuración
+aparte y una entrada de audio de mentira, que se elige en el menú: espera el evento, publica sola, ventana angosta, Cue,
+pausa, la entrada que se desenchufa, sin permiso de micrófono, el aviso con la ventana oculta, «Detener IFB» desde la
+bandeja, el programa del audio que se cae, el fin, un segundo evento solo con el Cue y salir al aire. En cada momento se
+lee lo que dice la ventana; el sonido que llega al Talent se mide al empezar y después de cada falla. Los ajustes de Javier
+se apartan al abrir y vuelven al cerrar. `app-laptop.sh` traduce cada momento a una orden de
 `windows/pruebas/sesion.sh`. La laptop se conecta a la Mac (puertos 3100, 7880 y 7881): eso no necesita el permiso de Red
 local de macOS, que es para las conexiones que salen.
 

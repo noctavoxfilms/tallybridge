@@ -33,7 +33,7 @@ terminal de administrador. **No desinstalar OpenSSH.Server**: reinstalarlo tarda
 7. `./sesion.sh`: varias órdenes seguidas en la sesión de Javier, sin abrir un proceso por cada una (alrededor de 1 s
    en vez de 8). `--escuchar` la abre, `--orden <guion>` manda una y espera su respuesta, `--traer <archivo> <destino>` baja una
    foto de `%TEMP%` y `--fin` la cierra. Las órdenes usan `ventana.ps1`: `App`, `Textos`, `Ifb`, `Toca '<botón>'`,
-   `Foto '<archivo>'`, `FotoMenu`. Tampoco para escribir claves.
+   `Foto '<archivo>'`, `FotoMenu`, `Tamano`, `Aviso`. Tampoco para escribir claves.
 8. `./correr.sh ifb/abrir-app.ps1 SIM=…`: abre la app para mirar el IFB. `SIM=0`, la configuración de Javier; `SIM=1`, una
    aparte, con una Osee simulada y entradas de audio de mentira; `SIM=2 URL= SALA= CLAVE=`, el evento del estudio.
 
@@ -70,6 +70,7 @@ Así se confirmó el congelamiento del 22 dic 2026: con .NET 8 la app se congela
 32 s) dentro de `ComWrappers.DetachNonPromotedObjects`, en una limpieza de memoria. Es de .NET 8 con Native AOT, no de
 nuestro código: ahí la lista de objetos de WinUI no lleva candado, y desde .NET 9 sí. Con .NET 10 pasó 3 minutos con la
 misma exigencia. La memoria se estabiliza en unos 100 MB (4.500 cortes, `LEER=0 GC=normal`).
+Cruzando los 960 px todo el tiempo (`SEG=45 LEER=0`), 93 MB; antes de reusar las filas de entradas llegaba a 154.
 
 ## El IFB (`tallybridge-ifb.exe`, en `windows/ifb`)
 

@@ -55,7 +55,7 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
   - Sin paquete, depende del interruptor de Windows «Permitir que las aplicaciones de escritorio accedan al micrófono».
   - Con MSIX hace falta la capacidad `microphone`.
   - La app no pregunta nada al abrir: la entrada se abre al elegirla y, si Windows no la deja, la franja ofrece «Abrir
-    Ajustes». Con MSIX, Windows pregunta la primera vez: hay que verlo con el paquete.
+    Configuración». Con MSIX, Windows pregunta la primera vez: hay que verlo con el paquete.
 - **Firewall (SWU-21, DSC-14, DSC-16).**
   - Windows no tiene «Red local», pero su Firewall puede preguntar o bloquear cuando el motor escucha por UDP: el
     19522 de AVMatrix y las respuestas de Bonjour del ATEM. Pasa sobre todo en redes marcadas como públicas.
@@ -184,7 +184,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-02 | No aplica | MO | No hay servidor local; el motor es un .exe aparte. |
 | ELE-03 | No aplica | — | No hay ventana de carga. |
 | ELE-04 | No aplica | MW; MO | Sin servidor. Si el motor no abre, pantalla propia con el motivo y «Reintentar», en los dos idiomas; ahí la X cierra la app. |
-| ELE-05 | Hecha | IF; VI | La entrada se abre recién al elegirla. Sin permiso: franja con «Abrir Ajustes» y «Reintentar» (probada con una entrada de mentira; con el permiso de Windows, sin probar). |
+| ELE-05 | Hecha | IF; VI | La entrada se abre recién al elegirla. Sin permiso: franja con «Abrir Configuración» y «Reintentar» (probada con una entrada de mentira; con el permiso de Windows, sin probar). |
 | ELE-06 | Probada | MW; CS | 1200 × 760, mínimo 600 × 460, título e ícono `TallyBridge.ico`. |
 | ELE-07 | Probada | MW | Guarda al mover, al ocultar y al salir; no abre fuera de una pantalla conectada. |
 | ELE-08 | Hecha | windows/ifb | Solo el audio, y solo lo abre `tallybridge-ifb.exe`. |
