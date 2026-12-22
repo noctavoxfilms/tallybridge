@@ -2,6 +2,8 @@
 # la ventana todo el tiempo. Avisa si la ventana deja de contestar. Así se vio (en 32 s) que con .NET 8 la app se
 # congelaba; correrla al cambiar de versión de .NET o del Windows App SDK.
 #   correr.sh estres.ps1 CARPETA=app20 SEG=180
+# LEER=0: sin leer los controles (la lectura también gasta memoria en la app).
+# GC=normal: con la limpieza de memoria de siempre, para medir cuánto ocupa.
 # Necesita simular.exe en Downloads\TallyBridge-pruebas (GOOS=windows go build ./cmd/simular). Usa una configuración
 # aparte (casa-prueba): no toca la de Javier ni su sala. Cierra la app al terminar.
 $ProgressPreference = 'SilentlyContinue'
@@ -18,7 +20,7 @@ Cerrar; Start-Sleep -Milliseconds 800
 $casa = "$base\casa-prueba"; New-Item -ItemType Directory "$casa\.tallybridge" -Force | Out-Null
 [IO.File]::WriteAllText("$casa\.tallybridge\tallybridge-config.json", '{"config":{"switcher":"osee","oseeHost":"127.0.0.1","tallyUrl":"http://127.0.0.1:4788","tallyRoom":"PRUEBA","tallyApiKey":"tk_prueba"},"mapping":{},"history":{"osee":["127.0.0.1"]}}')
 Start-Process "$base\simular.exe" -ArgumentList '-cada', '40ms' -WindowStyle Hidden -RedirectStandardError "$base\simular.log"
-$env:APPDATA = $casa; $env:DOTNET_GCgen0size = '40000'
+$env:APPDATA = $casa; if ('__GC__' -ne 'normal') { $env:DOTNET_GCgen0size = '40000' }
 $p = Start-Process "$base\__CARPETA__\TallyBridge.exe" -WorkingDirectory "$base\__CARPETA__" -PassThru
 Start-Sleep 5; $p.Refresh(); $h = $p.MainWindowHandle
 $todo = [System.Windows.Automation.Condition]::TrueCondition
@@ -37,7 +39,7 @@ while ($t.Elapsed.TotalSeconds -lt $seg) {
   $mal = 0
   # La memoria en siete momentos: si sube sin parar, algo no se suelta.
   if ($t.Elapsed.TotalSeconds -ge $sig) { $p.Refresh(); $mem += [int]($p.PrivateMemorySize64 / 1MB); $sig += $seg / 6 }
-  if ($n % 4 -eq 0) { try { $c = $v.FindAll('Descendants', $todo).Count } catch {} }
+  if ('__LEER__' -ne '0' -and $n % 4 -eq 0) { try { $c = $v.FindAll('Descendants', $todo).Count } catch {} }
   $n++; Start-Sleep -Milliseconds 100
 }
 $p.Refresh()

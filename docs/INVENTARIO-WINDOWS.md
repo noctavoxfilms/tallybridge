@@ -37,10 +37,10 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
    - el permiso de micrófono;
    - la fila del IFB y «Detener IFB» en el menú de la bandeja;
    - la guía del audio.
-3. ~~El motor se cae y la ventana no se entera~~ (fuera del inventario). **Hecho el 22 dic 2026**, sin ver todavía en
-   la laptop. Si `tallybridge-motor.exe` termina solo:
+3. ~~El motor se cae y la ventana no se entera~~ (fuera del inventario). **Hecho y probado en la laptop con la Osee
+   real el 22 dic 2026** (volvió en 0,55 s). Si `tallybridge-motor.exe` termina solo:
    - La ventana queda a oscuras con una franja y se abre otro motor, que apaga lo que dejó encendido el anterior y
-     vuelve a conectar (`resume`, `core/resume.go`). Con la Osee simulada tarda medio segundo.
+     vuelve a conectar (`resume`, `core/resume.go`).
    - Tercera caída en 2 minutos: apaga las cámaras y deja de reconectar; la franja ofrece «Reconectar».
    - Cuarta, o si el motor no abre: «Tally detenido», avisa que puede haber quedado una cámara encendida y ofrece
      «Reintentar ahora». Con la ventana oculta, además una notificación.
@@ -49,7 +49,7 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 4. **Actualizaciones (ELE-14).** Con la Store las da la Store. Hay que confirmar que nunca cierre la app en medio de un
    show. Si no hay Store, hace falta un aviso propio.
 5. ~~Salir y Acerca de desde la ventana (ELE-15, UI-15)~~. **Hecho el 22 dic 2026**: los dos en Ajustes. «Acerca de»
-   lleva las licencias de las letras (OFL) y de la biblioteca del motor. Sin ver todavía en la laptop.
+   lleva las licencias de las letras (OFL) y de la biblioteca del motor. Probados en la laptop.
 6. **UI-12.** La vuelta animada del destello del tally (0,2 s), como en la Mac. Solo estético.
 
 ## Dudas para decidir
@@ -183,7 +183,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-01 | Probada | AP | Una segunda copia trae al frente la primera y se cierra. |
 | ELE-02 | No aplica | MO | No hay servidor local; el motor es un .exe aparte. |
 | ELE-03 | No aplica | — | No hay ventana de carga. |
-| ELE-04 | No aplica | MW; MO | Sin servidor. Si el motor no abre, pantalla propia con el motivo y «Reintentar», en los dos idiomas. |
+| ELE-04 | No aplica | MW; MO | Sin servidor. Si el motor no abre, pantalla propia con el motivo y «Reintentar», en los dos idiomas; ahí la X cierra la app. |
 | ELE-05 | IFB | — | El micrófono se pediría al elegir la entrada del IFB. |
 | ELE-06 | Probada | MW; CS | 1200 × 760, mínimo 600 × 460, título e ícono `TallyBridge.ico`. |
 | ELE-07 | Probada | MW | Guarda al mover, al ocultar y al salir; no abre fuera de una pantalla conectada. |
@@ -223,7 +223,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | PKG-05 | No aplica | — | DMG. |
 | PKG-06 | Falta | CS; .github/workflows/windows.yml | Sin MSIX ni instalador: el CI deja una carpeta x64 de prueba. |
 | PKG-07 | Hecha | CS; windows.yml | Logos, letras y OFL; el motor va al lado de la app. |
-| PKG-08 | Hecha | CS | Windows App SDK y .NET 8 con Native AOT; motor en Go. |
+| PKG-08 | Hecha | CS | Windows App SDK y .NET 10 con Native AOT (con .NET 8 la app se congelaba); motor en Go. |
 | PKG-09 | Hecha | core/config.go | Lee la config de la 1.5 en `%APPDATA%\.tallybridge` (ver Dudas: MSIX). |
 | PKG-10 | Hecha | ID:224-260 | `%LOCALAPPDATA%\TallyBridge\ajustes.txt`: idioma, avisoBandeja, ventana. |
 | PKG-11 | No aplica | — | No hay servidor local. |

@@ -49,7 +49,8 @@ configuración aparte: no toca la de Javier ni su sala. Correrlo al cambiar de v
 
 Así se confirmó el congelamiento del 22 dic 2026: con .NET 8 la app se congelaba (una vez sola, y con esta prueba a los
 32 s) dentro de `ComWrappers.DetachNonPromotedObjects`, en una limpieza de memoria. Es de .NET 8 con Native AOT, no de
-nuestro código, y .NET 9 y 10 lo corrigen.
+nuestro código: ahí la lista de objetos de WinUI no lleva candado, y desde .NET 9 sí. Con .NET 10 pasó 3 minutos con la
+misma exigencia. La memoria se estabiliza en unos 100 MB (4.500 cortes, `LEER=0 GC=normal`).
 
 ## Al salir
 
