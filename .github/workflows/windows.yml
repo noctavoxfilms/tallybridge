@@ -60,7 +60,7 @@ jobs:
           Stop-Process $s
           exit $r
 
-  # El audio del IFB (tallybridge-ifb.exe) con el SDK de LiveKit para C++. Aparte de la app hasta que quede integrado.
+  # El audio del IFB (tallybridge-ifb.exe) con el SDK de LiveKit para C++, y la ruta del IFB de la app sin ventana.
   ifb:
     runs-on: windows-2022
     steps:
@@ -91,11 +91,31 @@ jobs:
           $env:PYTHONUTF8 = '1'
           python windows/pruebas/ifb/prueba.py ifb-build/Release/tallybridge-ifb.exe ./simular.exe (Get-ChildItem lk -Recurse -Filter livekit-server.exe).FullName
           exit $LASTEXITCODE
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      # Ifb.cs con el motor y el audio de verdad: cortes, entradas que se van, el evento que empieza y termina.
+      - name: La ruta del IFB de la app
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          dotnet build windows/pruebas/ruta-ifb/ruta-ifb.csproj -c Release -o ruta-bin --nologo
+          if ($LASTEXITCODE) { exit 1 }
+          Push-Location core; go build -o ../ruta-bin/tallybridge-motor.exe ./cmd/motor; if ($LASTEXITCODE) { exit 1 }; Pop-Location
+          Copy-Item ifb-build/Release/tallybridge-ifb.exe, ifb-build/Release/*.dll ruta-bin
+          New-Item -ItemType Directory casa | Out-Null
+          $s = Start-Process ./simular.exe -ArgumentList '-cada','1h','-ifb','clave-prueba' -PassThru
+          Start-Sleep 1
+          & ./ruta-bin/ruta-ifb.exe casa (Get-ChildItem lk -Recurse -Filter livekit-server.exe).FullName
+          $r = $LASTEXITCODE
+          Stop-Process $s
+          exit $r
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: tallybridge-ifb-x64-prueba
           path: |
-            ifb-build/Release/*.exe
+            ifb-build/Release/tallybridge-ifb.exe
             ifb-build/Release/*.dll
           retention-days: 7
 
@@ -131,6 +151,28 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TallyBridge-Windows-x64-prueba
+          name: app-sin-audio
           path: windows/dist/x64
+          retention-days: 1
+
+  # La carpeta completa para probar: la app, el motor y el audio del IFB.
+  completa:
+    needs: [ifb, app]
+    if: ${{ !cancelled() && needs.app.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app-sin-audio, path: app }
+      - uses: actions/download-artifact@v4
+        with: { name: tallybridge-ifb-x64-prueba, path: ifb }
+      - name: Juntar
+        run: |
+          # Ninguna DLL puede pisar a otra: si dos traen el mismo nombre, tienen que ser iguales.
+          for f in ifb/*; do n=app/$(basename "$f"); if [ -e "$n" ] && ! cmp -s "$f" "$n"; then echo "::error::$(basename "$f") está en los dos y es distinto"; exit 1; fi; done
+          cp ifb/* app/
+          ls -l ifb; du -sh app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TallyBridge-Windows-x64-prueba
+          path: app
           retention-days: 7

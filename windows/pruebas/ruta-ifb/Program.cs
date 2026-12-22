@@ -74,7 +74,12 @@ static class Programa
     static void Entradas(params string[] lineas)
     {
         File.WriteAllLines(_entradas + ".n", lineas);
-        File.Move(_entradas + ".n", _entradas, true); // de una vez: nunca se lee a medio escribir
+        // De una vez: nunca se lee a medio escribir. En Windows no se puede mientras el programa lo tiene abierto.
+        for (var i = 0; ; i++)
+        {
+            try { File.Move(_entradas + ".n", _entradas, true); return; }
+            catch (Exception ex) when (i < 50 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(5); }
+        }
     }
 
     static void Servidor()
@@ -296,10 +301,11 @@ static class Programa
         Ver("el programa sigue en la pausa", Cerca(n, -12.3), n);
         await Evento(new() { ["paused"] = false, ["lease"] = "" });
         Ver("y vuelve", await Esperar(() => I.Cue == EstadoCue.Espera) && Lineas("logIfbEventPaused") == 1 && Lineas("logIfbEventResumed") == 1);
+        // En las máquinas de GitHub no hay salida de audio: ahí tiene que decirlo y quedar apagado.
         I.AlternarEscuchar();
-        Ver("«Escuchar» se enciende", await Esperar(() => I.Escuchando));
-        I.AlternarEscuchar();
-        Ver("y se apaga", await Esperar(() => !I.Escuchando));
+        Ver("«Escuchar» se enciende, o dice por qué no", await Esperar(() => I.Escuchando || Lineas("ui.ifbListenFailed") == 1), I.Escuchando ? "encendido" : "sin salida de audio");
+        if (I.Escuchando) I.AlternarEscuchar();
+        Ver("y queda apagado", await Esperar(() => !I.Escuchando) && I.Fase == FaseIfb.Publicando);
         // Quitar el programa y elegir otra entrada, al aire.
         I.QuitarEntrada();
         Ver("quitar la entrada la saca de la mezcla", await Esperar(async () => await talent.Nivel() < -100) && I.Problema is null);

@@ -431,6 +431,38 @@ public sealed class Ventanas
         return g;
     }
 
+    // MARK: Guía del IFB
+
+    /// «Audio de programa sin la voz del Talent»: tres caminos, que sirven con cualquier marca de switcher.
+    public async void GuiaIfb()
+    {
+        if (_abierto) return;
+        var d = Nuevo(700);
+        d.Title = L.T("ui.ifbGuideTitle");
+        d.CloseButtonText = L.T("ui.close");
+        d.DefaultButton = ContentDialogButton.Close;
+        var panel = new StackPanel();
+        var intro = TB.Texto(L.T("ui.ifbGuideIntro"), 15, TB.Hex(0xDDDDDD));
+        intro.Margin = new Thickness(0, 0, 0, 14);
+        panel.Children.Add(intro);
+        for (var i = 1; i <= 3; i++)
+        {
+            panel.Children.Add(TB.Linea(TB.B1));
+            var fila = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 14, 0, 14) };
+            fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            fila.Children.Add(TB.TextoTitulo(i.ToString(), 20, TB.Peso.ExtraBold, TB.Txt3));
+            var textos = new StackPanel { Spacing = 4 };
+            textos.Children.Add(TB.Texto(L.T($"ui.ifbGuide{i}Title"), 16, null, FontWeights.SemiBold));
+            textos.Children.Add(TB.Texto(L.T($"ui.ifbGuide{i}"), 14, TB.Hex(0xDDDDDD)));
+            Grid.SetColumn(textos, 1);
+            fila.Children.Add(textos);
+            panel.Children.Add(fila);
+        }
+        d.Content = new ScrollViewer { Content = panel, Padding = new Thickness(0, 0, 14, 0) };
+        await Mostrar(d);
+    }
+
     // MARK: Ajustes
 
     public async void Ajustes()
@@ -518,6 +550,7 @@ public sealed class Ventanas
                      ("Barlow Condensed", @"Assets\Fonts\OFL-BarlowCondensed.txt"),
                      ("Share Tech Mono", @"Assets\Fonts\OFL-ShareTechMono.txt"),
                      ("coder/websocket", @"Assets\licencia-websocket.txt"),
+                     ("LiveKit, WebRTC, Chromium, JSON for Modern C++", @"Assets\licencias-audio.txt"),
                  })
         {
             string texto;

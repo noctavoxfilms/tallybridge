@@ -12,14 +12,18 @@ using Windows.System;
 
 namespace TallyBridge;
 
-// La ventana: barra de título (con el fondo Mica de Windows), la ruta del tally y la barra de actividad
-// abajo. Diseño aprobado el 17 dic 2026 («TallyBridge 2.0: diseño de la pantalla principal»), igual que
-// la ventana de la Mac (MainView.swift). La ruta del IFB se suma a la derecha más adelante.
+// La ventana: barra de título (con el fondo Mica de Windows), la ruta del tally, la del IFB a la derecha y la barra de
+// actividad abajo. Diseño aprobado el 17 dic 2026 («TallyBridge 2.0: diseño de la pantalla principal»), igual que la
+// ventana de la Mac (MainView.swift).
 public sealed partial class MainWindow : Window
 {
     private readonly Puente _p;
     private readonly Ventanas _ventanas;
     private readonly VistaTally _tally;
+    private readonly Ifb _ifb;
+    private readonly VistaIfb _vistaIfb;
+    private readonly Grid _rutas = new() { Background = TB.P(TB.Bg) };
+    private FallaIfb? _ifbAvisado;
     private readonly string _version;
     private bool _armada;
     private Salud _saludAvisada = Salud.Bien;
@@ -46,10 +50,12 @@ public sealed partial class MainWindow : Window
         _p = new Puente(accion => DispatcherQueue.TryEnqueue(() => accion()));
         _ventanas = new Ventanas(_p, Raiz, _version) { Salir = Salir };
         _tally = new VistaTally(_p, _ventanas);
+        _ifb = new Ifb(_p, accion => DispatcherQueue.TryEnqueue(() => accion()));
+        _vistaIfb = new VistaIfb(_ifb, _p, _ventanas);
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Armar();
         PrepararVentana();
-        _menu = new MenuBandeja(_p, Mostrar, () =>
+        _menu = new MenuBandeja(_p, _ifb, Mostrar, () =>
         {
             Mostrar();
             _ventanas.Ajustes();
@@ -63,16 +69,21 @@ public sealed partial class MainWindow : Window
                 else Mostrar();
             }),
             () => DispatcherQueue.TryEnqueue(Mostrar));
-        _menu.CambioVisible += abierto => _bandeja?.MostrarAyuda(!abierto);
+        _menu.CambioVisible += abierto =>
+        {
+            _bandeja?.MostrarAyuda(!abierto);
+            _ifb.MenuAbierto = abierto;
+        };
         _bandeja.TerminaSesion = () =>
         {
             // Windows se apaga o cierra la sesión con la app abierta: se apaga el tally antes de que la termine.
             Prueba.Anotar("Windows cierra la sesión");
             _saliendo = true;
             GuardarLugar();
-            _p.Cerrar();
+            CerrarProgramas();
         };
         _p.Cambio += Actualizar;
+        _ifb.Cambio += ActualizarIfb;
         Idioma.Cambio += Rearmar;
         Raiz.SizeChanged += (_, e) => AlCambiarTamano(e.NewSize.Width);
         AppWindow.Closing += (_, e) =>
@@ -90,8 +101,7 @@ public sealed partial class MainWindow : Window
             Prueba.Anotar("ventana cerrada");
             _bandeja?.Dispose();
             _bandeja = null;
-            // Al salir se apagan las cámaras que encendió TallyBridge: el motor lo hace al cerrarse (ELE-13).
-            _p.Cerrar();
+            CerrarProgramas();
         };
         _ = Empezar();
     }
@@ -135,6 +145,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Changed += (_, e) =>
         {
             if (e.DidPositionChange || e.DidSizeChange) _guardarLugar.Start();
+            _ifb.Visible = SeVe;
         };
     }
 
@@ -202,16 +213,9 @@ public sealed partial class MainWindow : Window
         barra.Children.Add(_botonAjustes);
         Raiz.Children.Add(barra);
 
-        // La ruta del tally: franjas fijas arriba y el contenido con desplazamiento.
-        var ruta = new Grid { Background = TB.P(TB.Bg) };
-        ruta.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        ruta.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        ruta.Children.Add(_tally.Franjas);
-        var desplazar = new ScrollViewer { Content = _tally.Contenido, HorizontalScrollMode = ScrollMode.Disabled };
-        Grid.SetRow(desplazar, 1);
-        ruta.Children.Add(desplazar);
-        Grid.SetRow(ruta, 1);
-        Raiz.Children.Add(ruta);
+        Grid.SetRow(_rutas, 1);
+        Raiz.Children.Add(_rutas);
+        ArmarRutas();
 
         // Actividad: las últimas líneas del registro y el botón del registro completo.
         var actividad = new Grid
@@ -236,6 +240,62 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(actividad, 2);
         Raiz.Children.Add(actividad);
         VerBotones(false);
+    }
+
+    private readonly List<Panel> _cajas = new();
+    private readonly List<ScrollViewer> _desplazables = new();
+
+    /// Las dos rutas: lado a lado (el IFB, 400 px a la derecha) o, en la ventana angosta, una debajo de la otra. Las
+    /// franjas de falla quedan siempre arriba, a la vista; lo demás se desplaza.
+    private void ArmarRutas()
+    {
+        // Un control tiene un solo lugar: primero se sacan de donde estaban.
+        foreach (var d in _desplazables) d.Content = null;
+        foreach (var c in _cajas) c.Children.Clear();
+        _desplazables.Clear();
+        _cajas.Clear();
+        _rutas.Children.Clear();
+        _rutas.ColumnDefinitions.Clear();
+        if (_compacta)
+        {
+            var franjas = Caja(new StackPanel(), _tally.Franjas, _vistaIfb.Franjas);
+            var todo = Caja(new StackPanel(), _tally.Contenido, TB.Linea(), _vistaIfb.Contenido, _vistaIfb.Botones);
+            _rutas.Children.Add(Ruta(franjas, todo, null));
+            return;
+        }
+        _rutas.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _rutas.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
+        _rutas.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(400) });
+        _rutas.Children.Add(Ruta(_tally.Franjas, _tally.Contenido, null));
+        var linea = new Border { Background = TB.P(TB.S2) };
+        Grid.SetColumn(linea, 1);
+        _rutas.Children.Add(linea);
+        var ifb = Ruta(_vistaIfb.Franjas, _vistaIfb.Contenido, _vistaIfb.Botones);
+        Grid.SetColumn(ifb, 2);
+        _rutas.Children.Add(ifb);
+    }
+
+    private T Caja<T>(T caja, params UIElement[] hijos) where T : Panel
+    {
+        _cajas.Add(caja);
+        foreach (var h in hijos) caja.Children.Add(h);
+        return caja;
+    }
+
+    private Grid Ruta(FrameworkElement franjas, FrameworkElement contenido, FrameworkElement? pie)
+    {
+        var desplazar = new ScrollViewer { Content = contenido, HorizontalScrollMode = ScrollMode.Disabled };
+        _desplazables.Add(desplazar);
+        Grid.SetRow(franjas, 0);
+        Grid.SetRow(desplazar, 1);
+        var g = Caja(new Grid(), franjas, desplazar);
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        if (pie is null) return g;
+        Grid.SetRow(pie, 2);
+        g.Children.Add(pie);
+        return g;
     }
 
     /// Los botones de la sala, los ajustes y el registro: aparecen con los textos, que manda el motor.
@@ -298,13 +358,34 @@ public sealed partial class MainWindow : Window
         if (!_armada)
         {
             Rearmar();
+            _ifb.Visible = SeVe;
+            _ifb.Empezar();
             return;
         }
         AvisarFalla();
         _tally.Actualizar();
+        _vistaIfb.Actualizar();
         ActualizarEvento();
         ActualizarActividad();
         ActualizarBandeja();
+    }
+
+    private void ActualizarIfb()
+    {
+        if (!_armada) return;
+        AvisarFallaIfb();
+        _vistaIfb.Actualizar();
+    }
+
+    /// La ventana está a la vista: los medidores se mueven y se abre la entrada elegida aunque el IFB esté apagado.
+    private bool SeVe => AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+
+    /// Al salir: el audio sale de sus salas y el motor apaga las cámaras que encendió TallyBridge (ELE-13), a la vez.
+    private void CerrarProgramas()
+    {
+        _ifb.SoltarAudio();
+        _p.Cerrar();
+        _ifb.Terminar();
     }
 
     /// El motor no abrió ni una vez (falta el archivo o Windows lo bloquea): tampoco hay catálogo, así que
@@ -332,9 +413,17 @@ public sealed partial class MainWindow : Window
         _saludAvisada = _p.Salud;
         Prueba.Anotar("motor: " + _p.Salud);
         if (_p.Salud is not (Salud.Detenido or Salud.SinMotor)) return;
-        var minimizada = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
-        if (AppWindow.IsVisible && !minimizada) return;
-        _bandeja?.Avisar(L.T("ui.tallyStopped"), L.T("ui.tallyStoppedText"));
+        if (!SeVe) _bandeja?.Avisar(L.T("ui.tallyStopped"), L.T("ui.tallyStoppedText"));
+    }
+
+    /// Lo mismo con el IFB: el Talent dejó de oír algo y nadie está mirando la ventana.
+    private void AvisarFallaIfb()
+    {
+        var falla = _ifb.Problema?.Falla;
+        if (falla == _ifbAvisado) return;
+        _ifbAvisado = falla;
+        if (falla is null or FallaIfb.EventoTerminado || SeVe) return;
+        _bandeja?.Avisar("IFB TALENT", VistaIfb.TextoFranja(_ifb.Problema) ?? "");
     }
 
     /// El color del ícono y su texto de ayuda: estado de la switcher, lo que está al aire y la sala.
@@ -395,7 +484,7 @@ public sealed partial class MainWindow : Window
         _bandeja?.Dispose();
         _bandeja = null;
         AppWindow.Hide();
-        _p.Cerrar();
+        CerrarProgramas();
         Close();
         Application.Current.Exit();
     }
@@ -409,6 +498,8 @@ public sealed partial class MainWindow : Window
         _firmaActividad = "\u0000";
         _tally.Compacta = _compacta;
         _tally.Rearmar();
+        _vistaIfb.Compacta = _compacta;
+        _vistaIfb.Rearmar();
         ToolTipService.SetToolTip(_botonAjustes, L.T("ui.settings"));
         AutomationProperties.SetName(_botonAjustes, L.T("ui.settings"));
         ActualizarEvento();
@@ -423,6 +514,7 @@ public sealed partial class MainWindow : Window
         var compacta = ancho < TB.AnchoAmplio;
         if (compacta == _compacta) return;
         _compacta = compacta;
+        ArmarRutas();
         Rearmar();
     }
 

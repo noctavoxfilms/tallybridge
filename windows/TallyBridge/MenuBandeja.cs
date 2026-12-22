@@ -20,26 +20,37 @@ internal sealed class MenuBandeja
 {
     private const double Ancho = 320;
     private readonly Puente _p;
+    private readonly Ifb _ifb;
     private readonly Action _abrir, _ajustes, _salir;
     private Window? _w;
     private nint _hwnd;
     private StackPanel? _raiz;
     private DateTime _cerrado = DateTime.MinValue;
     private string _firma = "";
+    private double _alto;
+    private Medidor? _barraIfb;
     private bool _destruyendo;
     private DateTime _abierto = DateTime.MinValue;
     private bool _reactivado;
 
-    public MenuBandeja(Puente p, Action abrir, Action ajustes, Action salir)
+    public MenuBandeja(Puente p, Ifb ifb, Action abrir, Action ajustes, Action salir)
     {
         _p = p;
         _abrir = abrir;
         _ajustes = ajustes;
         _salir = salir;
-        _p.Cambio += () =>
+        _ifb = ifb;
+        _p.Cambio += AlCambiar;
+        _ifb.Cambio += AlCambiar;
+        _ifb.CambioNiveles += () =>
         {
-            if (Visible) Rearmar();
+            if (Visible) _barraIfb?.Poner(_ifb.Niveles.Salida, _ifb.Niveles.PicoSalida, null);
         };
+    }
+
+    private void AlCambiar()
+    {
+        if (Visible) Rearmar();
     }
 
     public bool Visible => _w is not null && _w.AppWindow.IsVisible;
@@ -162,18 +173,23 @@ internal sealed class MenuBandeja
         w.Close();
     }
 
-    private int Elementos => _p.Operando ? 3 : 2;
-
-    // Alto fijo, en DIP: margen 12 + marca 28 + 12 + tira 40 + 12 + elementos de 32 + separador 9 + Salir 32 + 12.
-    private double Alto() => 12 + 28 + 12 + 40 + 12 + Elementos * 32 + 9 + 32 + 12;
+    // Alto fijo, en DIP: margen 12 + marca 28 + 12 + tira 40 + 12 + la fila del IFB (24, y 18 más con su medidor) + 12 +
+    // elementos de 32 + separador 9 + Salir 32 + 12.
+    private double Alto()
+    {
+        var elementos = 2 + (_p.Operando ? 1 : 0) + (_ifb.Encendido ? 1 : 0);
+        var ifb = !_ifb.Encendido ? 0 : 24 + (_ifb.Publicando ? 18 : 0) + 12;
+        return 12 + 28 + 12 + 40 + 12 + ifb + elementos * 32 + 9 + 32 + 12;
+    }
 
     private void Rearmar()
     {
         if (_raiz is null) return;
-        var firma = string.Join("|", Idioma.Codigo, _p.Sala, _p.Conectada, _p.Operando,
+        var firma = string.Join("|", Idioma.Codigo, _p.Sala, _p.Conectada, _p.Operando, _ifb.Fase, _ifb.EsperandoEvento, _ifb.Escuchas.Count,
             string.Join(",", Enumerable.Range(1, 8).Select(c => _p.Conectada ? _p.Ver(c).ToString() : "-")));
         if (firma == _firma) return;
-        var cambiaAlto = _firma.Length > 0 && Visible && _firma.Split('|')[3] != _p.Operando.ToString();
+        var cambiaAlto = _firma.Length > 0 && Visible && _alto != Alto();
+        _alto = Alto();
         _firma = firma;
         _raiz.Children.Clear();
 
@@ -238,9 +254,13 @@ internal sealed class MenuBandeja
         }
         _raiz.Children.Add(tira);
 
+        _barraIfb = null;
+        if (_ifb.Encendido) _raiz.Children.Add(FilaIfb());
+
         // Lo de siempre.
         var lista = new StackPanel();
         lista.Children.Add(Elemento(L.T("ui.openApp"), () => { Cerrar(); _abrir(); }));
+        if (_ifb.Encendido) lista.Children.Add(Elemento(L.T("ui.ifbStop"), () => { Cerrar(); _ifb.Detener(); }));
         if (_p.Operando) lista.Children.Add(Elemento(L.T("ui.disconnectSwitcher"), () => { Cerrar(); _p.Desconectar(); }));
         lista.Children.Add(Elemento(L.T("ui.settingsMenu"), () => { Cerrar(); _ajustes(); }));
         lista.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 4, 0, 4), Background = TB.P(TB.B1) });
@@ -249,13 +269,45 @@ internal sealed class MenuBandeja
 
         if (cambiaAlto && _w is not null)
         {
-            // Apareció o se fue «Desconectar»: el menú cambia de alto sin moverse del borde de la barra.
+            // Apareció o se fue «Desconectar» o el IFB: el menú cambia de alto sin moverse del borde de la barra.
             var escala = Nativo.GetDpiForWindow(_hwnd) / 96.0;
             var pos = _w.AppWindow.Position;
             var tam = _w.AppWindow.Size;
-            var nuevo = (int)Math.Round(Alto() * escala);
+            var nuevo = (int)Math.Round(_alto * escala);
             _w.AppWindow.MoveAndResize(new RectInt32(pos.X, pos.Y + tam.Height - nuevo, tam.Width, nuevo));
         }
+    }
+
+    /// El IFB en chico: su estado, cuántos Talent escuchan y lo que reciben.
+    private FrameworkElement FilaIfb()
+    {
+        var fila = new Grid { Height = 24, ColumnSpacing = 8 };
+        fila.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        fila.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var titulo = TB.TextoTitulo("IFB", 16, TB.Peso.ExtraBold, null, 0.6);
+        titulo.VerticalAlignment = VerticalAlignment.Center;
+        fila.Children.Add(titulo);
+        var luz = _ifb.Fase switch
+        {
+            FaseIfb.Publicando => TB.Luz(L.T("ui.ifbPublishing"), TB.Blue, Colors.Black, 12),
+            FaseIfb.Reconectando => TB.Luz(L.T("ui.ifbReconnectingBlock"), TB.Orange, Colors.Black, 12),
+            FaseIfb.Reintentando when !_ifb.EsperandoEvento => TB.Luz(L.T("ui.ifbReconnectingBlock"), TB.Orange, Colors.Black, 12),
+            _ => TB.Luz(L.T("ui.ifbStartingBlock"), TB.S2, TB.Txt2, 12),
+        };
+        Grid.SetColumn(luz, 1);
+        fila.Children.Add(luz);
+        var pila = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 12) };
+        pila.Children.Add(fila);
+        if (!_ifb.Publicando) return pila;
+        var cuantos = TB.Texto(L.T("ui.ifbListeningCount", ("n", _ifb.Escuchas.Count)), 13, TB.Txt2);
+        cuantos.HorizontalAlignment = HorizontalAlignment.Right;
+        cuantos.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(cuantos, 2);
+        fila.Children.Add(cuantos);
+        _barraIfb = new Medidor();
+        pila.Children.Add(_barraIfb.Vista);
+        return pila;
     }
 
     private static Button Elemento(string texto, Action accion)

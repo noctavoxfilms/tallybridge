@@ -39,7 +39,7 @@
   <ItemGroup>
     <None Remove="Assets\*.ico" />
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\licencia-websocket.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\licencia*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\assets\brand\*.png" Link="Assets\brand\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -31,6 +31,8 @@ public static class TB
     public static readonly Color YellowBg = Hex(0x251E00);
     public static readonly Color Green = Hex(0x30D060);
     public static readonly Color Blue = Hex(0x3090FF);
+    /// El azul para letras: el de las luces no se lee bien sobre negro.
+    public static readonly Color BlueText = Hex(0x6FB2FF);
     public static readonly Color Orange = Hex(0xFF8C00);
     public static readonly Color Celda = Hex(0x161616);
     public static readonly Color Barra = Hex(0x1A1A1A);
