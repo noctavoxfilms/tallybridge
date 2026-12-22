@@ -14,6 +14,11 @@ void MixLoop::setSource(std::shared_ptr<livekit::AudioSource> s) {
     source_ = std::move(s);
 }
 
+void MixLoop::setMonitor(std::shared_ptr<DriftRing> r) {
+    std::lock_guard l(m_);
+    monitor_ = std::move(r);
+}
+
 MixLoop::Health MixLoop::takeHealth() {
     std::lock_guard l(m_);
     auto h = health_;
@@ -32,7 +37,9 @@ void MixLoop::run() {
         program.read(x.data(), kFrames);
         mixer.process(x.data(), kFrames);
         std::shared_ptr<livekit::AudioSource> source;
-        { std::lock_guard l(m_); source = source_; }
+        std::shared_ptr<DriftRing> monitor;
+        { std::lock_guard l(m_); source = source_; monitor = monitor_; }
+        if (monitor) monitor->write(x.data(), kFrames, kRate);
         double sent = 0;
         bool failed = false;
         if (source) {

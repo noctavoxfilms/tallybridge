@@ -18,6 +18,7 @@
 #include "cue.hpp"
 #include "reloj.hpp"
 #include "retorno.hpp"
+#include "salida.hpp"
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -50,7 +51,8 @@ public:
         if (m == "inputs") {
             json l = json::array();
             for (auto& i : listInputs(a.value("outputs", false)))
-                l.push_back({{"id", i.id}, {"name", i.name}, {"channels", i.channels}, {"rate", i.rate}, {"default", i.isDefault}, {"output", i.output}});
+                l.push_back({{"id", i.id}, {"name", i.name}, {"channels", i.channels}, {"rate", i.rate}, {"default", i.isDefault}, {"output", i.output},
+                             {"bus", i.bus}, {"microphone", i.microphone}});
             return l;
         }
         if (m == "capture") return capture(a);
@@ -63,6 +65,7 @@ public:
         if (m == "cueConnect") { cue_.connect(a.at("livekitUrl"), a.at("token"), a.value("trackName", "ifb-director-cue"), a.value("director", "")); return nullptr; }
         if (m == "cueDirector") { cue_.setDirector(a.value("director", "")); return nullptr; }
         if (m == "cueClose") { cue_.close(); return nullptr; }
+        if (m == "monitor") return monitor(a.value("on", false));
         if (m == "levels") {
             auto v = loop_.mixer.takeLevels();
             auto h = loop_.takeHealth();
@@ -75,7 +78,7 @@ public:
         throw std::runtime_error("método desconocido: " + m);
     }
 
-    void close() { cue_.close(); ret_.close(); std::lock_guard l(m_); capture_.reset(); }
+    void close() { watch_.reset(); cue_.close(); ret_.close(); monitor(false); std::lock_guard l(m_); capture_.reset(); }
 
 private:
     /// {} la cierra; {"id","channel","stereo"} abre una entrada; {"tone":hz,"db":…,"rate":…} es para probar.
@@ -87,14 +90,27 @@ private:
         if (a.contains("tone")) capture_ = openTone(a["tone"], a.value("db", -20.0), a.value("rate", 48000.0), audio);
         else if (a.contains("id")) {
             CaptureConfig c{a["id"], a.value("channel", 1), a.value("stereo", false)};
-            capture_ = openCapture(c, audio, [](const std::string& why) { event("inputLost", {{"detail", why}}); });
+            capture_ = openCapture(c, audio, [id = c.id](const std::string& why) { event("inputLost", {{"id", id}, {"detail", why}}); });
         } else return nullptr;
         return {{"rate", capture_->rate()}, {"channels", capture_->channels()}};
     }
 
+    /// «Escuchar»: lo que recibe el Talent, por la salida predeterminada.
+    json monitor(bool on) {
+        std::lock_guard l(monitorM_);
+        loop_.setMonitor(nullptr);
+        output_.reset();
+        if (!on) return nullptr;
+        output_ = openOutput([](const std::string& why) { event("monitorLost", {{"detail", why}}); });
+        loop_.setMonitor(output_->ring());
+        return nullptr;
+    }
+
     MixLoop loop_;
-    std::mutex m_;
+    std::mutex m_, monitorM_;
     std::unique_ptr<Capture> capture_;
+    std::unique_ptr<Output> output_;
+    std::unique_ptr<InputWatch> watch_ = watchInputs([] { event("inputsChanged", json::object()); });
     Return ret_;
     Cue cue_;
 };

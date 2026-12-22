@@ -16,6 +16,8 @@ struct InputInfo {
     double rate = 0;
     bool isDefault = false;
     bool output = false; // una salida, que se puede escuchar «de vuelta» (solo para pruebas)
+    std::string bus;         // por dónde está conectada: "usb", "hdaudio", "bthhfenum", "root" (virtual)…
+    bool microphone = false; // Windows la tiene como micrófono o auricular (y no como entrada de línea)
 };
 
 struct CaptureConfig {
@@ -42,8 +44,20 @@ public:
     virtual int channels() const = 0;
 };
 
+/// Mientras vive, avisa (desde su hilo) cuando se conecta o se quita un dispositivo de audio.
+class InputWatch {
+public:
+    virtual ~InputWatch() = default;
+};
+
 std::vector<InputInfo> listInputs(bool withOutputs);
 std::unique_ptr<Capture> openCapture(const CaptureConfig&, OnAudio, OnLost);
+std::unique_ptr<InputWatch> watchInputs(std::function<void()>);
 std::unique_ptr<Capture> openTone(double hz, double db, double rate, OnAudio);
+
+// Las del sistema (captura_wasapi.cpp). Las de arriba usan estas, o las de mentira si se piden (captura_prueba.cpp).
+std::vector<InputInfo> systemInputs(bool withOutputs);
+std::unique_ptr<Capture> systemCapture(const CaptureConfig&, OnAudio, OnLost);
+std::unique_ptr<InputWatch> systemWatch(std::function<void()>);
 
 } // namespace ifb

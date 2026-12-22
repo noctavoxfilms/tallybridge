@@ -29,7 +29,7 @@ file(DOWNLOAD https://github.com/nlohmann/json/releases/download/v3.12.0/json.hp
 set(LiveKit_DIR ${livekit_sdk_SOURCE_DIR}/lib/cmake/LiveKit)
 find_package(LiveKit CONFIG REQUIRED)
 
-add_executable(tallybridge-ifb main.cpp sala.cpp retorno.cpp cue.cpp captura_tono.cpp captura_wasapi.cpp)
+add_executable(tallybridge-ifb main.cpp sala.cpp retorno.cpp cue.cpp captura_tono.cpp captura_wasapi.cpp captura_prueba.cpp salida_wasapi.cpp)
 target_include_directories(tallybridge-ifb PRIVATE ${CMAKE_BINARY_DIR}/json)
 target_link_libraries(tallybridge-ifb PRIVATE LiveKit::livekit)
 

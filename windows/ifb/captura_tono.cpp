@@ -44,8 +44,9 @@ std::unique_ptr<Capture> openTone(double hz, double db, double rate, OnAudio f) 
 
 #ifndef _WIN32
 // Fuera de Windows el programa solo se usa para probar, con el tono.
-std::vector<InputInfo> listInputs(bool) { return {}; }
-std::unique_ptr<Capture> openCapture(const CaptureConfig&, OnAudio, OnLost) {
+std::vector<InputInfo> systemInputs(bool) { return {}; }
+std::unique_ptr<InputWatch> systemWatch(std::function<void()>) { return nullptr; }
+std::unique_ptr<Capture> systemCapture(const CaptureConfig&, OnAudio, OnLost) {
     throw CaptureError("notFound", "sin entradas de audio en este sistema");
 }
 #endif

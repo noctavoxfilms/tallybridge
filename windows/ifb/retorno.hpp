@@ -25,6 +25,9 @@ public:
     /// A dónde va lo mezclado (nulo: a ningún lado, solo medidores).
     void setSource(std::shared_ptr<livekit::AudioSource>);
 
+    /// «Escuchar»: además, lo mezclado va a este buffer (nulo: a ninguno).
+    void setMonitor(std::shared_ptr<DriftRing>);
+
     struct Health { long blocks = 0, late = 0, failed = 0, programCuts = 0, cueCuts = 0; double maxLateMs = 0, maxSendMs = 0; };
     Health takeHealth(); // y la reinicia
 
@@ -32,6 +35,7 @@ private:
     void run();
     std::mutex m_;
     std::shared_ptr<livekit::AudioSource> source_;
+    std::shared_ptr<DriftRing> monitor_;
     Health health_;
     std::atomic<bool> stop_{false};
     std::thread thread_;

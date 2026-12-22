@@ -11,14 +11,10 @@
 #include "reloj.hpp"
 
 #include <initguid.h> // las PKEY_… quedan definidas acá
-#include <audioclient.h>
-#include <mmdeviceapi.h>
+#include "wasapi.hpp"
+#include <devicetopology.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <propkey.h>
-#include <ksmedia.h>
-#include <wrl/client.h>
-
-using Microsoft::WRL::ComPtr;
 
 namespace ifb {
 namespace {
@@ -38,58 +34,12 @@ std::wstring wide(const std::string& s) {
     return w;
 }
 
-struct Com {
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    ~Com() { if (SUCCEEDED(hr)) CoUninitialize(); }
-};
-
-std::string code(const char* what, HRESULT hr) {
-    char b[96];
-    std::snprintf(b, sizeof b, "%s (0x%08lX)", what, static_cast<unsigned long>(hr));
-    return b;
-}
-
-void check(HRESULT hr, const char* what) {
-    if (SUCCEEDED(hr)) return;
-    // Configuración → Privacidad → Micrófono apagado para las apps de escritorio.
-    if (hr == E_ACCESSDENIED) throw CaptureError("denied", code(what, hr));
-    if (hr == AUDCLNT_E_DEVICE_INVALIDATED || hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) throw CaptureError("notFound", code(what, hr));
-    throw CaptureError("failed", code(what, hr));
-}
-
-ComPtr<IMMDeviceEnumerator> enumerator() {
-    ComPtr<IMMDeviceEnumerator> e;
-    check(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&e)), "MMDeviceEnumerator");
-    return e;
-}
-
 std::string deviceId(IMMDevice* d) {
     LPWSTR id = nullptr;
     if (FAILED(d->GetId(&id))) return {};
     auto s = utf8(id);
     CoTaskMemFree(id);
     return s;
-}
-
-struct Format { WAVEFORMATEX* f = nullptr; ~Format() { CoTaskMemFree(f); } };
-
-/// Cómo vienen las muestras: el motor de audio de Windows da casi siempre float de 32 bits.
-enum class Kind { f32, i16, i24, i32, other };
-
-Kind kindOf(const WAVEFORMATEX* f) {
-    WORD tag = f->wFormatTag;
-    if (tag == WAVE_FORMAT_EXTENSIBLE) {
-        auto* x = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(f);
-        tag = x->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT ? WAVE_FORMAT_IEEE_FLOAT
-            : x->SubFormat == KSDATAFORMAT_SUBTYPE_PCM        ? WAVE_FORMAT_PCM : 0;
-    }
-    if (tag == WAVE_FORMAT_IEEE_FLOAT && f->wBitsPerSample == 32) return Kind::f32;
-    if (tag == WAVE_FORMAT_PCM) {
-        if (f->wBitsPerSample == 16) return Kind::i16;
-        if (f->wBitsPerSample == 24) return Kind::i24;
-        if (f->wBitsPerSample == 32) return Kind::i32;
-    }
-    return Kind::other;
 }
 
 float sample(const BYTE* p, Kind k) {
@@ -101,6 +51,81 @@ float sample(const BYTE* p, Kind k) {
     default: return 0;
     }
 }
+
+/// Por dónde está conectada: "usb", "hdaudio" (la placa del equipo), "bthhfenum" (Bluetooth), "root" (virtual)…
+/// El nombre del dispositivo al que está enchufada la entrada empieza así: {2}.\\\\?\\usb#vid_…
+std::string busOf(IMMDevice* d) {
+    ComPtr<IDeviceTopology> t;
+    ComPtr<IConnector> c;
+    LPWSTR w = nullptr;
+    if (FAILED(d->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr, &t)) || FAILED(t->GetConnector(0, &c)) ||
+        FAILED(c->GetDeviceIdConnectedTo(&w))) return {};
+    auto s = utf8(w);
+    CoTaskMemFree(w);
+    auto a = s.find("\\\\?\\");
+    if (a == std::string::npos) return {};
+    s = s.substr(a + 4, s.find('#', a) - a - 4);
+    for (auto& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    return s;
+}
+
+/// Avisa cuando se conecta, se quita o cambia un dispositivo de audio.
+class Notifier : public IMMNotificationClient {
+public:
+    explicit Notifier(HANDLE ev) : ev_(ev) {}
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs_; }
+    ULONG STDMETHODCALLTYPE Release() override { return --refs_; } // vive en el hilo que lo registra
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** p) override {
+        if (id != __uuidof(IUnknown) && id != __uuidof(IMMNotificationClient)) { *p = nullptr; return E_NOINTERFACE; }
+        *p = static_cast<IMMNotificationClient*>(this);
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override { return changed(); }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return changed(); }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return changed(); }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
+
+private:
+    HRESULT changed() { SetEvent(ev_); return S_OK; }
+    HANDLE ev_;
+    std::atomic<ULONG> refs_{1};
+};
+
+class Watch : public InputWatch {
+public:
+    explicit Watch(std::function<void()> f) : f_(std::move(f)) {
+        quit_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        ev_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        thread_ = std::thread([this] {
+            Com com;
+            Notifier n(ev_);
+            ComPtr<IMMDeviceEnumerator> e;
+            if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&e)))) return;
+            if (FAILED(e->RegisterEndpointNotificationCallback(&n))) return;
+            HANDLE hs[2] = {quit_, ev_};
+            while (WaitForMultipleObjects(2, hs, FALSE, INFINITE) != WAIT_OBJECT_0) {
+                // Enchufar una interfaz trae varios avisos seguidos: uno solo, cuando se calma.
+                while (WaitForSingleObject(ev_, 250) == WAIT_OBJECT_0) {}
+                if (WaitForSingleObject(quit_, 0) == WAIT_OBJECT_0) break;
+                f_();
+            }
+            e->UnregisterEndpointNotificationCallback(&n);
+        });
+    }
+    ~Watch() override {
+        SetEvent(quit_);
+        thread_.join();
+        CloseHandle(quit_);
+        CloseHandle(ev_);
+    }
+
+private:
+    std::function<void()> f_;
+    HANDLE quit_ = nullptr, ev_ = nullptr;
+    std::thread thread_;
+};
 
 class Wasapi : public Capture {
 public:
@@ -225,7 +250,7 @@ private:
 
 } // namespace
 
-std::vector<InputInfo> listInputs(bool withOutputs) {
+std::vector<InputInfo> systemInputs(bool withOutputs) {
     Com com;
     std::vector<InputInfo> out;
     auto e = enumerator();
@@ -257,16 +282,21 @@ std::vector<InputInfo> listInputs(bool withOutputs) {
                     in.rate = f->nSamplesPerSec;
                 }
                 PropVariantClear(&v);
+                if (SUCCEEDED(st->GetValue(PKEY_AudioEndpoint_FormFactor, &v)) && v.vt == VT_UI4) in.microphone = v.ulVal == Microphone || v.ulVal == Headset || v.ulVal == Handset;
+                PropVariantClear(&v);
             }
+            in.bus = busOf(d.Get());
             out.push_back(std::move(in));
         }
     }
     return out;
 }
 
-std::unique_ptr<Capture> openCapture(const CaptureConfig& c, OnAudio a, OnLost l) {
+std::unique_ptr<Capture> systemCapture(const CaptureConfig& c, OnAudio a, OnLost l) {
     return std::make_unique<Wasapi>(c, std::move(a), std::move(l));
 }
+
+std::unique_ptr<InputWatch> systemWatch(std::function<void()> f) { return std::make_unique<Watch>(std::move(f)); }
 
 } // namespace ifb
 
