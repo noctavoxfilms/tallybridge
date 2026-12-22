@@ -42,11 +42,19 @@
     </Application>
   </Applications>
 
-  <!-- AVMatrix manda su tally por UDP a este puerto. Sin la regla, el Firewall lo bloquea o pregunta la primera vez. -->
+  <!-- Los puertos que abren el motor (AVMatrix y RGBlink contestan por UDP; la búsqueda) y el audio (LiveKit abre los suyos
+       para cada conexión, por UDP y TCP). Sin estas reglas el Firewall los bloquea y pone un aviso que tapa la pantalla la
+       primera vez que se sale al aire, y otra vez tras cada actualización, porque la carpeta del paquete cambia. -->
   <Extensions>
     <desktop2:Extension Category="windows.firewallRules">
       <desktop2:FirewallRules Executable="tallybridge-motor.exe">
-        <desktop2:Rule Direction="in" IPProtocol="UDP" LocalPortMin="19522" LocalPortMax="19522" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="tallybridge-ifb.exe">
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="all" />
       </desktop2:FirewallRules>
     </desktop2:Extension>
   </Extensions>
