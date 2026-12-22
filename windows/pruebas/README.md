@@ -30,6 +30,18 @@ administrador). **No desinstalar OpenSSH.Server**: reinstalarlo tarda más de 15
 6. `./correr.sh en-sesion.ps1 B64=<script en base64>`: corre un script cualquiera en la sesión de Javier (por SSH no se
    ven las ventanas del escritorio) y muestra lo que escribe.
 
+## La caída del motor
+
+`caida/` prueba sin laptop lo que hace la app si el motor se cierra solo: el código de la app que no usa WinUI
+(`Motor.cs`, `Puente.cs`) con el motor de verdad, una Osee simulada y un TallyComm falso. En la Mac,
+`caida/correr-mac.sh` (unos 20 s); en GitHub, el trabajo «caida» de `windows.yml`.
+
+En la laptop, con la app conectada: `Stop-Process -Name tallybridge-motor -Force` (no hace falta estar en la sesión de
+Javier). Tiene que verse la franja naranja un instante y volver el tally; el registro anota «el motor se cerró solo» y
+«motor: Bien».
+
+## Al salir
+
 Al salir, el registro de la app anota lo que hace el motor («motor al salir: TALLY cam2+4 CLEAR → OK») y con qué
 código termina.
 

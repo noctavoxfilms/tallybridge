@@ -16,11 +16,11 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 | Probada | 25 |
 | Probada, falta la parte del IFB | 4 |
 | Probada a medias (una parte sin probar) | 1 |
-| Hecha (incluye lo que hace el motor) | 69 |
-| Parcial | 7 |
+| Hecha (incluye lo que hace el motor) | 71 |
+| Parcial | 6 |
 | Falta | 2 |
 | IFB (espera al IFB de Windows) | 8 |
-| No aplica | 15 |
+| No aplica | 14 |
 | **Total** | **131** |
 
 **Sin probar en Windows, aunque el código está:** BUSCAR desde la ventana, cambiar el mapeo de una entrada, las otras
@@ -30,22 +30,26 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 
 1. **El paquete (PKG-06, PKG-12, PKG-01).** Un MSIX para la Microsoft Store, firmado por Microsoft, para x64 y ARM64.
    Sin firma, el Control inteligente de aplicaciones bloquea la app y el motor. Espera a la cuenta de Partner Center
-   de Javier. Al armarlo, sumar Copyright y Description.
+   de Javier.
 2. **El IFB** (IFBU-01 a 05, ELE-05, ELE-08 y la parte IFB de UI-01/07/08/09/13/16 y ELE-12):
    - la columna IFB TALENT;
    - Program-Minus y Cue con el SDK de LiveKit en C++;
    - el permiso de micrófono;
    - la fila del IFB y «Detener IFB» en el menú de la bandeja;
    - la guía del audio.
-3. **El motor se cae y la ventana no se entera** (fuera del inventario; en la Mac el motor va dentro de la app).
-   - Si `tallybridge-motor.exe` termina solo, nada lo detecta: la tira y la bandeja siguen mostrando lo último.
-   - Hace falta detectar la salida, mostrar una franja y volver a abrir el motor.
+3. ~~El motor se cae y la ventana no se entera~~ (fuera del inventario). **Hecho el 22 dic 2026**, sin ver todavía en
+   la laptop. Si `tallybridge-motor.exe` termina solo:
+   - La ventana queda a oscuras con una franja y se abre otro motor, que apaga lo que dejó encendido el anterior y
+     vuelve a conectar (`resume`, `core/resume.go`). Con la Osee simulada tarda medio segundo.
+   - Tercera caída en 2 minutos: apaga las cámaras y deja de reconectar; la franja ofrece «Reconectar».
+   - Cuarta, o si el motor no abre: «Tally detenido», avisa que puede haber quedado una cámara encendida y ofrece
+     «Reintentar ahora». Con la ventana oculta, además una notificación.
+   - No cubre un motor que sigue abierto pero deja de contestar.
+   - Prueba: `windows/pruebas/caida` (CI y Mac).
 4. **Actualizaciones (ELE-14).** Con la Store las da la Store. Hay que confirmar que nunca cierre la app en medio de un
    show. Si no hay Store, hace falta un aviso propio.
-5. **Salir y Acerca de desde la ventana (ELE-15, UI-15).**
-   - Hoy solo se sale desde el ícono de la bandeja, que Windows 11 esconde en «Mostrar íconos ocultos».
-   - No hay «Acerca de» con los créditos y la licencia OFL de las letras.
-   - Propuesta: ponerlos en Ajustes.
+5. ~~Salir y Acerca de desde la ventana (ELE-15, UI-15)~~. **Hecho el 22 dic 2026**: los dos en Ajustes. «Acerca de»
+   lleva las licencias de las letras (OFL) y de la biblioteca del motor. Sin ver todavía en la laptop.
 6. **UI-12.** La vuelta animada del destello del tally (0,2 s), como en la Mac. Solo estético.
 
 ## Dudas para decidir
@@ -63,8 +67,6 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
   - Entonces la 2.0 de la Store dejaría de compartir `tallybridge-config.json` con la 1.5.
   - Verificarlo con el paquete real.
 - **Store (ELE-14).** ¿Puede la Store cerrar la app abierta para actualizarla?
-- **ELE-04.** Si el motor no abre (falta el archivo o Windows lo bloquea), hoy se ve «TallyBridge: <mensaje del sistema>»
-  en naranja, sin traducir. ¿Pantalla de error propia?
 - **PKG-01.** En Windows no se usa `com.tallycomm.tallybridge`: la identidad la asigna Partner Center. ¿Qué nombre de
   editor y qué nombre visible?
 - **MAPU-04.** La revisión dice que la fila de una entrada al aire no se tiñe, pero la Mac (`TallyColumn.swift`) y
@@ -181,18 +183,18 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-01 | Probada | AP | Una segunda copia trae al frente la primera y se cierra. |
 | ELE-02 | No aplica | MO | No hay servidor local; el motor es un .exe aparte. |
 | ELE-03 | No aplica | — | No hay ventana de carga. |
-| ELE-04 | No aplica | MW; MO | Sin servidor. Si el motor no abre, error en naranja (ver Dudas). |
+| ELE-04 | No aplica | MW; MO | Sin servidor. Si el motor no abre, pantalla propia con el motivo y «Reintentar», en los dos idiomas. |
 | ELE-05 | IFB | — | El micrófono se pediría al elegir la entrada del IFB. |
 | ELE-06 | Probada | MW; CS | 1200 × 760, mínimo 600 × 460, título e ícono `TallyBridge.ico`. |
 | ELE-07 | Probada | MW | Guarda al mover, al ocultar y al salir; no abre fuera de una pantalla conectada. |
 | ELE-08 | IFB | — | Solo el micrófono, y solo para el IFB. |
-| ELE-09 | No aplica | — | Sin enlaces externos. |
+| ELE-09 | Hecha | VE | Solo tallycomm.com en «Acerca de», en el navegador. |
 | ELE-10 | Probada | MW | Cerrar la ventana la oculta en la bandeja y la primera vez avisa. |
 | ELE-11 | No aplica | — | Dock de la Mac; lo cubren ELE-01 y «Abrir» en la bandeja. |
 | ELE-12 | Probada, falta IFB | BA; MB | Ícono de color, ayuda, sala, tira, Abrir, Desconectar, Ajustes y Salir. Faltan la fila del IFB y «Detener IFB». |
 | ELE-13 | Probada | MW; MO; BA; core/cmd/motor | Salir con CAM 2 y 4 al aire: «cam2+4 CLEAR → OK». Con el aviso de apagado simulado (WM_ENDSESSION), lo mismo. Sin probar un apagado de verdad. |
 | ELE-14 | Falta | — | No hay aviso de versión. Con la Store, las da la Store. |
-| ELE-15 | Parcial | MW; VE | Sin «Acerca de»; se sale solo desde la bandeja. |
+| ELE-15 | Hecha | MW; VE | «Salir» en la bandeja y en Ajustes; «Acerca de» en Ajustes. |
 | DSC-01 | Hecha | VT:418-478; PU:415-455 | Buscar, Buscando… y Buscar de nuevo. No se probó desde la ventana. |
 | DSC-02 | Hecha | VT:480-521 | Etiquetas «esta computadora», «contraseña» y «otra red». |
 | DSC-03 | Hecha | VT:452-475 | Sin resultados, general o de una marca. |
@@ -214,7 +216,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | DSC-19 | Hecha (motor) | core/discover.go | Resultado completo. |
 | DSC-20 | Hecha (motor) | core/discover.go | Solo lectura. |
 | DSC-21 | Hecha (motor) | core/engine.go | Líneas del registro con clave, traducidas. |
-| PKG-01 | Parcial | CS; app.manifest | TallyBridge, Noctavox, 2.0.0. Faltan Copyright, Description y la identidad de Partner Center. |
+| PKG-01 | Parcial | CS; app.manifest | TallyBridge, Noctavox, 2.0.0. Copyright y Description puestos; falta la identidad de Partner Center. |
 | PKG-02 | No aplica | — | Solo Mac. |
 | PKG-03 | No aplica | — | Info.plist de Mac (ver Dudas: micrófono). |
 | PKG-04 | No aplica | — | Entitlements de Mac. |
