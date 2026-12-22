@@ -14,8 +14,8 @@
 
 namespace ifb {
 
-/// Hace las tareas de a una, en su hilo. Los avisos de LiveKit llegan en un hilo del SDK donde no se puede esperar
-/// (un pedido hecho ahí adentro se traba): se anotan acá y se atienden aparte.
+/// Hace las tareas de a una, en su hilo. Los avisos de LiveKit llegan en un hilo del SDK donde no se puede esperar (el SDK
+/// advierte que una llamada que espera respuesta se traba ahí adentro): se anotan acá y se atienden aparte.
 class TaskQueue {
 public:
     TaskQueue();

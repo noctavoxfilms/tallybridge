@@ -66,9 +66,10 @@ mezcla de la Mac portada a C++ (`mezcla.hpp`): si se cambia un valor en un lado,
 - **Con el evento real:** `ifb/real.ps1`, en la sesión de quien está sentado en la laptop. Por Windows App no se ven las
   entradas de audio; sin nadie sentado se puede tomar «de vuelta» una salida (`inputs` con `outputs: true`).
 
-Tres cosas del SDK de C++ (1.13.2, iguales en la 1.15.0) que el código rodea: `onTrackPublished` llega sin la
-publicación, al avisar una desuscripción le dice al servidor que ya no quiere la pista, y dentro de un aviso no se le puede
-pedir nada (se traba). Además `livekit.dll` necesita el runtime de Visual C++: el armado lo deja al lado.
+Dos fallas del SDK de C++ (vistas en el código de la 1.13.2 y de la 1.15.0) que el nuestro rodea: `onTrackPublished` llega
+sin la publicación, y al avisar una desuscripción le dice al servidor que ya no quiere la pista. Además, dentro de un aviso
+no hay que hacer llamadas que esperen respuesta (el SDK advierte que se traban): todo pasa por `TaskQueue`. `livekit.dll`
+necesita el runtime de Visual C++: el armado lo deja al lado.
 
 ## Al salir
 
