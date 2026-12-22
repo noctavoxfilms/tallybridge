@@ -27,8 +27,7 @@ public sealed class VistaIfb
     public StackPanel Contenido { get; } = new();
     public Grid Botones { get; } = new() { ColumnSpacing = 10 };
 
-    /// La ventana angosta solo cambia los márgenes. No se vuelve a armar: se perderían el foco y el menú abierto, y
-    /// cada pantalla armada de nuevo deja unos 2 MB sin soltar (medido con pruebas/estres.ps1).
+    /// La ventana angosta solo cambia los márgenes: no se vuelve a armar (se cerraría el menú y se perdería lo elegido).
     public bool Compacta
     {
         get => _compacta;

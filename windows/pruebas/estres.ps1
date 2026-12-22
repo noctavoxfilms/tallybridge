@@ -4,6 +4,7 @@
 # congelaba; correrla al cambiar de versión de .NET o del Windows App SDK.
 #   correr.sh estres.ps1 CARPETA=app20 SEG=180
 # LEER=0: sin leer los controles (la lectura también gasta memoria en la app).
+# ANCHO=1000: cambia el tamaño sin cruzar los 960 px, o sea sin volver a armar las rutas (por omisión, 700).
 # GIRO=<segundos>: hasta cuándo cambia el tamaño (0 = nunca), para ver si después la memoria se suelta.
 # GC=normal: con la limpieza de memoria de siempre, para medir cuánto ocupa.
 # Necesita simular.exe en Downloads\TallyBridge-pruebas (GOOS=windows go build ./cmd/simular). Usa una configuración
@@ -41,7 +42,7 @@ foreach ($nombres in @(@('Reconectar', 'Reconnect'), @('Iniciar IFB', 'Start IFB
     if ($e.Current.Name -in $nombres -and $e.Current.ControlType.ProgrammaticName -match 'Button') { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); break }
   }
 }
-$t = [Diagnostics.Stopwatch]::StartNew(); $n = 0; $mal = 0; $r = 'PASÓ'; $mem = @(); $sig = 0; $giros = 0
+$t = [Diagnostics.Stopwatch]::StartNew(); $n = 0; $mal = 0; $r = 'PASÓ'; $mem = @(); $sig = 0; $giros = 0; $angosta = if ('__ANCHO__' -match '^\d+$') { [int]'__ANCHO__' } else { 700 }
 $hasta = if ('__GIRO__' -match '^\d+$') { [int]'__GIRO__' } else { $seg }
 while ($t.Elapsed.TotalSeconds -lt $seg) {
   $x = [IntPtr]::Zero
@@ -54,7 +55,7 @@ while ($t.Elapsed.TotalSeconds -lt $seg) {
   # La memoria en siete momentos: si sube sin parar, algo no se suelta.
   if ($t.Elapsed.TotalSeconds -ge $sig) { $p.Refresh(); $mem += [int]($p.PrivateMemorySize64 / 1MB); $sig += $seg / 6 }
   if ('__LEER__' -ne '0' -and $n % 4 -eq 0) { try { $c = $v.FindAll('Descendants', $todo).Count } catch {} }
-  if ($t.Elapsed.TotalSeconds -lt $hasta -and $n % 15 -eq 14) { $giros++; [Q]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $(if ($giros % 2) { 700 } else { 1180 }), 740, 0x16) | Out-Null }
+  if ($t.Elapsed.TotalSeconds -lt $hasta -and $n % 15 -eq 14) { $giros++; [Q]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $(if ($giros % 2) { $angosta } else { 1180 }), 740, 0x16) | Out-Null }
   $n++; Start-Sleep -Milliseconds 100
 }
 $p.Refresh()

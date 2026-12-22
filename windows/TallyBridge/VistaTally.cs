@@ -35,6 +35,10 @@ public sealed class VistaTally
     private Grid? _tira;
     private StackPanel? _filasPanel;
     private readonly List<(EscenaItem escena, Grid fila, Border luz)> _filas = new();
+    // Las filas ya hechas y las columnas donde están: al cambiar el ancho se mudan de columna, no se hacen de nuevo.
+    private readonly List<FrameworkElement> _hechas = new();
+    private readonly List<StackPanel> _columnas = new();
+    private string _firmaHechas = "\u0000";
 
     public VistaTally(Puente p, Ventanas ventanas)
     {
@@ -312,7 +316,17 @@ public sealed class VistaTally
     {
         if (_filasPanel is null) return;
         _filasPanel.Children.Clear();
-        _filas.Clear();
+        foreach (var c in _columnas) c.Children.Clear();
+        _columnas.Clear();
+        // Cada juego de filas (con sus menús de cámara) que se tira deja unos 3 MB sin soltar (pruebas/estres.ps1).
+        var firma = _firmaFilas + "\u0001" + Idioma.Codigo;
+        if (firma != _firmaHechas)
+        {
+            _firmaHechas = firma;
+            _filas.Clear();
+            _hechas.Clear();
+            for (var i = 0; i < _p.Escenas.Count; i++) _hechas.Add(Fila(_p.Escenas[i], i));
+        }
         if (_p.Escenas.Count == 0)
         {
             var espera = TB.Texto(L.T("ui.waitingSwitcher"), 14, TB.Txt2);
@@ -323,26 +337,30 @@ public sealed class VistaTally
         if (Compacta)
         {
             // Una sola columna en la ventana angosta, como la 1.5 bajo 900 px.
-            _filasPanel.Children.Add(Columna(_p.Escenas, 0));
+            _filasPanel.Children.Add(Columna(_hechas));
             return;
         }
         var mitad = (_p.Escenas.Count + 1) / 2;
         var dos = new Grid { ColumnSpacing = 32 };
         dos.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         dos.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var a = Columna(_p.Escenas.Take(mitad).ToList(), 0);
-        var b = Columna(_p.Escenas.Skip(mitad).ToList(), mitad);
+        var a = Columna(_hechas.Take(mitad));
+        var b = Columna(_hechas.Skip(mitad));
         Grid.SetColumn(b, 1);
         dos.Children.Add(a);
         dos.Children.Add(b);
         _filasPanel.Children.Add(dos);
     }
 
-    private StackPanel Columna(List<EscenaItem> lista, int desde)
+    private StackPanel Columna(IEnumerable<FrameworkElement> filas)
     {
         var col = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-        if (lista.Count > 0) col.Children.Add(TB.Linea());
-        for (var i = 0; i < lista.Count; i++) col.Children.Add(Fila(lista[i], desde + i));
+        foreach (var f in filas)
+        {
+            if (col.Children.Count == 0) col.Children.Add(TB.Linea());
+            col.Children.Add(f);
+        }
+        _columnas.Add(col);
         return col;
     }
 
