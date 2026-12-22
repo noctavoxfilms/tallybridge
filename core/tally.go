@@ -52,6 +52,8 @@ type tallyReq struct {
 	// extra: lo que esperaba a pedidos que se reemplazaron; se avisa cuando sale este, el último del
 	// cambio que los reemplazó.
 	extra []chan struct{}
+	// marca: no se envía nada; avisa cuando ya salió todo lo que tenía delante (flush).
+	marca bool
 }
 
 // busState: las cámaras de cada bus. Los dos buses nunca comparten cámaras.
@@ -128,6 +130,13 @@ func (q *tallyQueue) takeTail(d dest) (*tallyBatch, []*tallyReq) {
 	return b, taken
 }
 
+// flush: avisa cuando salió (o falló) todo lo que hay ahora en la fila.
+func (q *tallyQueue) flush() <-chan struct{} {
+	done := make(chan struct{})
+	q.push(&tallyReq{marca: true, done: done})
+	return done
+}
+
 func (q *tallyQueue) empty() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -141,7 +150,9 @@ func (e *Engine) runTally(ctx context.Context) {
 		if r == nil {
 			return
 		}
-		e.postSafe(r)
+		if !r.marca {
+			e.postSafe(r)
+		}
 		close(r.done)
 		for _, c := range r.extra {
 			close(c)

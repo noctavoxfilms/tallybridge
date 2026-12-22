@@ -28,12 +28,15 @@
     <Version>2.0.0</Version>
     <Product>TallyBridge</Product>
     <Company>Noctavox</Company>
+    <Copyright>Copyright © 2025 Noctavox</Copyright>
+    <Description>TallyBridge</Description>
   </PropertyGroup>
   <!-- Los logos de las marcas (los mismos de la 1.5 y de la Mac) y las letras de TallyComm (licencia OFL). -->
   <!-- El ícono de la app y los de la bandeja (windows/iconos/generar.py). -->
   <ItemGroup>
     <None Remove="Assets\*.ico" />
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\licencia-websocket.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\assets\brand\*.png" Link="Assets\brand\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

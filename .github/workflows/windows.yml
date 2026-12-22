@@ -25,6 +25,41 @@ jobs:
         working-directory: core
         run: go test -count=3 ./...   # tres veces: para ver si la caída del runtime en Windows se repite
 
+  # La app sin ventana (Motor.cs y Puente.cs) con el motor de verdad y una Osee simulada: mata el motor y mira
+  # que se recupere y que ninguna cámara quede encendida de más.
+  caida:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: core/go.sum
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Armar
+        shell: pwsh
+        run: |
+          dotnet build windows/pruebas/caida/caida.csproj -c Release -o caida-bin --nologo
+          if ($LASTEXITCODE) { exit 1 }
+          Push-Location core
+          go build -o ../caida-bin/tallybridge-motor.exe ./cmd/motor
+          if ($LASTEXITCODE) { exit 1 }
+          go build -o ../simular.exe ./cmd/simular
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Caída del motor
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $s = Start-Process ./simular.exe -ArgumentList '-cada','1h' -PassThru
+          Start-Sleep 1
+          New-Item -ItemType Directory casa | Out-Null
+          & ./caida-bin/caida.exe casa
+          $r = $LASTEXITCODE
+          Stop-Process $s
+          exit $r
+
   app:
     runs-on: windows-2022
     steps:

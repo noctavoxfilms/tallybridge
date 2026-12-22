@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prueba de la caída del motor: el código de la app de Windows que no usa WinUI, sin ventana. Corre en
+       Windows (CI) y en la Mac (ver correr-mac.sh). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <RootNamespace>TallyBridge</RootNamespace>
+    <AssemblyName>caida</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\TallyBridge\Motor.cs;..\..\TallyBridge\Puente.cs;..\..\TallyBridge\Idioma.cs;..\..\TallyBridge\Prueba.cs" />
+  </ItemGroup>
+</Project>

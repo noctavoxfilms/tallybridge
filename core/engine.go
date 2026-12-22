@@ -1081,7 +1081,8 @@ func (e *Engine) Discover(brands []string) (DiscoverResult, error) {
 
 // ── Cierre ──────────────────────────────────────────────────────
 
-// Shutdown: antes de salir, apaga lo que este puente encendió (como mucho espera 2 s) y corta todo.
+// Shutdown: antes de salir, apaga lo que este puente encendió (como mucho espera 2 s) y corta todo. Espera
+// también lo que ya estaba en la fila: el clear de un «Desconectar» seguido de «Salir» se perdía.
 func (e *Engine) Shutdown(reason string) {
 	e.mu.Lock()
 	if e.shuttingDown {
@@ -1089,11 +1090,11 @@ func (e *Engine) Shutdown(reason string) {
 		return
 	}
 	e.shuttingDown = true
-	var done <-chan struct{}
 	if len(e.onAirPgm) > 0 || len(e.onAirPvw) > 0 {
 		e.log(fmt.Sprintf("Apagando tally antes de salir (%s)", reason), "warn", "logShutdownClear", map[string]any{"reason": reason})
-		done = e.clearAllLocked()
+		e.clearAllLocked()
 	}
+	done := e.tq.flush()
 	e.manualDisconnect = true
 	old := e.closeAllLocked()
 	if e.resyncTimer != nil {
@@ -1102,11 +1103,9 @@ func (e *Engine) Shutdown(reason string) {
 	}
 	e.mu.Unlock()
 	e.closeDriver(old)
-	if done != nil {
-		select {
-		case <-done:
-		case <-time.After(2 * time.Second):
-		}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
 	}
 	e.mu.Lock()
 	e.closed = true

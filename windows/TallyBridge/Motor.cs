@@ -8,6 +8,9 @@ namespace TallyBridge;
 // El motor de la 2.0 (core/cmd/motor) como programa aparte, una línea JSON por mensaje. En Windows no
 // va como DLL: el Control inteligente de aplicaciones bloquea las DLL sin firma. Los mensajes se arman
 // con JsonNode (sin reflexión), porque la app va compilada a código nativo.
+//
+// Si el programa termina solo (una falla que Go no puede recuperar, el antivirus), se avisa con Cerrado:
+// Puente abre otro y sigue. Al cerrarlo la app (Dispose) no se avisa.
 public sealed class Motor : IDisposable
 {
     private readonly Process _proceso;
@@ -15,8 +18,11 @@ public sealed class Motor : IDisposable
     private readonly object _escribir = new();
     private long _siguiente;
     private volatile bool _cerrando;
+    private volatile bool _muerto;
 
     public event Action<JsonNode>? Evento;
+    /// El motor terminó sin que se lo pidieran, con su código de salida (null si no se sabe).
+    public event Action<int?>? Cerrado;
 
     public Motor(string version)
     {
@@ -34,7 +40,13 @@ public sealed class Motor : IDisposable
         };
         psi.ArgumentList.Add("-version");
         psi.ArgumentList.Add(version);
-        _proceso = Process.Start(psi) ?? throw new InvalidOperationException("No se pudo abrir el motor");
+        _proceso = Process.Start(psi) ?? throw new InvalidOperationException("tallybridge-motor.exe");
+    }
+
+    /// Empieza a leer lo que manda el motor. Aparte del constructor: así Evento y Cerrado ya tienen quien los
+    /// atienda y no se pierde lo primero que dice (que no pudo leer la configuración, por ejemplo).
+    public void Escuchar()
+    {
         _ = Task.Run(LeerRespuestas);
         _ = Task.Run(async () =>
         {
@@ -46,6 +58,36 @@ public sealed class Motor : IDisposable
     public int Pid => _proceso.Id;
 
     private async Task LeerRespuestas()
+    {
+        try
+        {
+            await Leer();
+        }
+        catch (Exception ex)
+        {
+            Prueba.Anotar("motor: lectura cortada: " + ex.Message);
+        }
+        // Se acabó la salida del motor: terminó. Primero la marca y después las llamadas que esperaban, así
+        // ninguna queda esperando para siempre (Llamar mira la marca después de anotarse).
+        _muerto = true;
+        foreach (var id in _pendientes.Keys)
+            if (_pendientes.TryRemove(id, out var t)) t.TrySetException(new MotorException(MotorException.Falla));
+        if (_cerrando) return;
+        int? codigo = null;
+        try
+        {
+            if (!_proceso.WaitForExit(2000)) _proceso.Kill(); // sin su salida no sirve: que no quede suelto
+            else codigo = _proceso.ExitCode;
+        }
+        catch
+        {
+        }
+        if (_cerrando) return;
+        Prueba.Anotar($"el motor se cerró solo (código {codigo?.ToString() ?? "?"})");
+        Cerrado?.Invoke(codigo);
+    }
+
+    private async Task Leer()
     {
         while (await _proceso.StandardOutput.ReadLineAsync() is string linea)
         {
@@ -66,7 +108,6 @@ public sealed class Motor : IDisposable
             if (n["ok"]?.GetValue<bool>() == true) tcs.TrySetResult(n["result"]);
             else tcs.TrySetException(new MotorException(n["error"]?.GetValue<string>() ?? "Error del motor"));
         }
-        foreach (var t in _pendientes.Values) t.TrySetException(new MotorException("El motor se cerró"));
     }
 
     public Task<JsonNode?> Llamar(string metodo, JsonObject? args = null)
@@ -77,11 +118,22 @@ public sealed class Motor : IDisposable
         var pedido = new JsonObject { ["id"] = id, ["method"] = metodo };
         if (args is not null) pedido["args"] = args;
         var linea = pedido.ToJsonString();
-        lock (_escribir)
+        try
         {
-            _proceso.StandardInput.WriteLine(linea);
-            _proceso.StandardInput.Flush();
+            if (_muerto) throw new MotorException(MotorException.Falla);
+            lock (_escribir)
+            {
+                _proceso.StandardInput.WriteLine(linea);
+                _proceso.StandardInput.Flush();
+            }
         }
+        catch (Exception)
+        {
+            // El motor acaba de terminar (la tubería está rota): Cerrado llega enseguida.
+            _pendientes.TryRemove(id, out _);
+            throw new MotorException(MotorException.Falla);
+        }
+        if (_muerto && _pendientes.TryRemove(id, out _)) throw new MotorException(MotorException.Falla);
         return tcs.Task;
     }
 
@@ -100,4 +152,8 @@ public sealed class Motor : IDisposable
     }
 }
 
-public sealed class MotorException(string mensaje) : Exception(mensaje);
+public sealed class MotorException(string mensaje) : Exception(mensaje)
+{
+    /// El motor no está o se cerró a mitad de la llamada. En español: L.Motor lo traduce con el catálogo.
+    public const string Falla = "TallyBridge tuvo una falla interna";
+}

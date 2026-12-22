@@ -1,6 +1,6 @@
+using System.ComponentModel;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Microsoft.UI.Dispatching;
 
 namespace TallyBridge;
 
@@ -71,16 +71,30 @@ public sealed class Marca
 
 public enum Aspecto { Pgm, Pvw, Libre, Nada }
 
+/// Cómo está el motor, que en Windows es un programa aparte y puede terminar solo.
+public enum Salud
+{
+    Bien,
+    /// Se cerró solo: se abre otro, que apaga lo que quedó encendido y vuelve a conectar.
+    Recuperando,
+    /// Se cerró varias veces seguidas: hay motor y las cámaras se apagaron, pero no reconecta solo.
+    Detenido,
+    /// No se puede abrir: no hay tally, y alguna cámara puede seguir encendida en los teléfonos.
+    SinMotor,
+}
+
 /// Estado de la app, tal como lo manda el motor (eventos status, scenes, log y tally), y las acciones
-/// de la ventana. Es la misma lógica que mac/Sources/TallyBridge/Bridge.swift.
+/// de la ventana. Es la misma lógica que mac/Sources/TallyBridge/Bridge.swift, más la recuperación del
+/// motor si se cierra solo. No usa nada de WinUI: windows/pruebas/caida la prueba sin ventana.
 public sealed class Puente
 {
-    private readonly DispatcherQueue _cola;
+    private readonly Action<Action> _enCola;
     private Motor? _motor;
 
     public event Action? Cambio;
 
-    public Puente(DispatcherQueue cola) => _cola = cola;
+    /// enCola: pasa el trabajo al hilo de la ventana. Todo lo de esta clase corre en ese hilo.
+    public Puente(Action<Action> enCola) => _enCola = enCola;
 
     // Lo que manda el motor en `status`.
     public bool Conectada, Conectando, Reconectando, EstadoCargado;
@@ -122,9 +136,27 @@ public sealed class Puente
 
     // MARK: Arranque
 
-    public async Task Empezar(Motor motor, string version)
+    private string _versionApp = "";
+    private bool _cerrado;
+
+    /// Abre el motor y pide el catálogo y el estado. Si no se puede abrir queda en Salud.SinMotor.
+    public async Task Empezar(string version)
     {
-        _motor = motor;
+        _versionApp = version;
+        Motor motor;
+        try
+        {
+            motor = AbrirMotor();
+        }
+        catch (Exception ex)
+        {
+            TallyBridge.Prueba.Anotar("el motor no abre: " + ex.Message);
+            _motor = null;
+            ErrorAlAbrir = TextoDeSistema(ex);
+            Salud = Salud.SinMotor;
+            Avisar();
+            return;
+        }
         try { Idioma.Cargar(await motor.Llamar("catalog")); } catch (Exception ex) { TallyBridge.Prueba.Anotar("catálogo: " + ex.Message); }
         try
         {
@@ -136,10 +168,185 @@ public sealed class Puente
         {
             TallyBridge.Prueba.Anotar("estado: " + ex.Message);
         }
-        motor.Evento += ev => _cola.TryEnqueue(() => Manejar(ev));
         // Como la 1.5: no conecta solo al abrir; ofrece la última sesión.
         AgregarLocal("ui.started", "info", ("v", version));
         Avisar();
+    }
+
+    private Motor AbrirMotor()
+    {
+        var motor = new Motor(_versionApp);
+        _motor = motor;
+        motor.Evento += ev => _enCola(() =>
+        {
+            if (motor == _motor) Manejar(ev); // lo que llegue tarde de un motor que ya no está no cuenta
+        });
+        motor.Cerrado += codigo => _enCola(() => AlCerrarse(motor, codigo));
+        motor.Escuchar();
+        TallyBridge.Prueba.Anotar($"motor abierto (proceso {motor.Pid})");
+        return motor;
+    }
+
+    /// Al salir de la app: el motor apaga las cámaras que encendió y termina (ELE-13). Bloquea hasta 4 s.
+    public void Cerrar()
+    {
+        if (_cerrado) return;
+        _cerrado = true;
+        if (_motor is null && _encendidas.Count > 0)
+        {
+            // Se sale justo cuando el motor se había caído: se abre otro solo para apagar lo que quedó.
+            try { _ = AbrirMotor().Llamar("resume", ArgumentosRetomar(false)); }
+            catch (Exception ex) { TallyBridge.Prueba.Anotar("al salir: " + ex.Message); }
+        }
+        _motor?.Dispose();
+        _motor = null;
+    }
+
+    // MARK: El motor se cerró solo
+
+    /// Cuántas caídas dentro de VentanaCaidas se aguantan: hasta la segunda se abre otro motor y reconecta;
+    /// en la tercera se abre pero no reconecta (lo que lo tumba puede ser la switcher); en la cuarta se deja.
+    private const int CaidasSinReconectar = 3, CaidasMaximas = 4;
+    private const long VentanaCaidas = 120_000;
+    private readonly List<long> _caidas = new();
+    /// Lo que un motor que ya no está dejó encendido en TallyComm, hasta que otro lo apague.
+    private readonly SortedSet<int> _encendidas = new();
+    /// Estaba en operación cuando se cayó: el motor nuevo vuelve a conectar.
+    private bool _operaba;
+
+    public Salud Salud { get; private set; }
+    /// Desde cuándo falla (para la franja).
+    public DateTime? FallaMotorA { get; private set; }
+    /// Por qué no abre (el texto de Windows), con Salud.SinMotor. Vacío si abre pero se vuelve a cerrar.
+    public string ErrorAlAbrir { get; private set; } = "";
+    /// Con SinMotor: nadie pudo apagar lo que quedó encendido en los teléfonos.
+    public bool QuedoEncendida => _encendidas.Count > 0;
+    /// El proceso del motor (para las pruebas).
+    public int? PidMotor => _motor?.Pid;
+
+    private void AlCerrarse(Motor motor, int? codigo)
+    {
+        if (motor != _motor || _cerrado) return;
+        _motor = null;
+        AnotarCaida();
+        foreach (var c in CamsPgm.Concat(CamsPvw)) _encendidas.Add(c);
+        if (Operando) _operaba = true;
+        // Falla a oscuras: sin motor no se sabe qué está al aire, así que la ventana no muestra nada como al aire.
+        Conectada = Conectando = Reconectando = false;
+        ErrorMotor = null;
+        FallaTally = null;
+        CamsPgm = new();
+        CamsPvw = new();
+        EscenasPgm = new();
+        EscenasPvw = new();
+        FallaMotorA ??= DateTime.Now;
+        if (_operaba) CortadaA ??= DateTime.Now;
+        Salud = Salud.Recuperando;
+        AgregarLocal("ui.engineCrashed", "error", ("code", codigo?.ToString() ?? "?"));
+        _ = Recuperar();
+    }
+
+    /// Solo lo que dice Windows («El sistema no puede encontrar el archivo especificado»): el mensaje de .NET
+    /// trae además las rutas completas y no entra en la franja.
+    private static string TextoDeSistema(Exception ex) =>
+        (ex is Win32Exception w ? new Win32Exception(w.NativeErrorCode).Message : ex.Message).Trim().TrimEnd('.');
+
+    private void AnotarCaida()
+    {
+        var ahora = Environment.TickCount64;
+        _caidas.RemoveAll(t => ahora - t > VentanaCaidas);
+        _caidas.Add(ahora);
+    }
+
+    private async Task Recuperar()
+    {
+        ErrorAlAbrir = "";
+        while (!_cerrado)
+        {
+            if (_caidas.Count >= CaidasMaximas)
+            {
+                Salud = Salud.SinMotor;
+                AgregarLocal("ui.engineGaveUp", "error");
+                return;
+            }
+            // La primera vez, enseguida: cada segundo es tally que falta.
+            if (_caidas.Count > 1) await Task.Delay(1000);
+            if (_cerrado) return;
+            Motor motor;
+            try
+            {
+                motor = AbrirMotor();
+            }
+            catch (Exception ex)
+            {
+                TallyBridge.Prueba.Anotar("el motor no abre: " + ex.Message);
+                ErrorAlAbrir = TextoDeSistema(ex);
+                _motor = null;
+                AnotarCaida();
+                continue;
+            }
+            await Retomar(motor);
+            return;
+        }
+    }
+
+    private JsonObject ArgumentosRetomar(bool conectar)
+    {
+        // La configuración en uso, no solo la guardada. El estado no trae la contraseña de OBS: la que se
+        // escribió en la ventana está en memoria.
+        var c = (JsonObject)Config.DeepClone();
+        c.Remove("obsPassword");
+        if (ContrasenaObs.Length > 0) c["obsPassword"] = ContrasenaObs;
+        var encendidas = new JsonArray();
+        foreach (var cam in _encendidas) encendidas.Add(JsonValue.Create(cam));
+        return new JsonObject { ["config"] = c, ["onAir"] = encendidas, ["reconnect"] = conectar };
+    }
+
+    private async Task Retomar(Motor motor)
+    {
+        bool conectar;
+        JsonNode? r;
+        try
+        {
+            // Si se cayó al abrir la app, todavía no había textos.
+            if (!Idioma.Cargado) Idioma.Cargar(await motor.Llamar("catalog"));
+            conectar = _operaba && _caidas.Count < CaidasSinReconectar;
+            r = await motor.Llamar("resume", ArgumentosRetomar(conectar));
+        }
+        catch (Exception ex)
+        {
+            // Se cerró otra vez: lo atiende AlCerrarse.
+            TallyBridge.Prueba.Anotar("retomar: " + ex.Message);
+            return;
+        }
+        if (motor != _motor || _cerrado) return;
+        if (!J.Bool(r?["ok"]))
+        {
+            TallyBridge.Prueba.Anotar("retomar: " + J.Str(r?["error"]));
+            conectar = false;
+        }
+        AgregarLocal("ui.engineBack", "success");
+        // Si estaba en operación, la franja sigue hasta que la switcher conteste (AplicarEstado).
+        if (!_operaba) MotorBien();
+        else if (!conectar) Salud = Salud.Detenido;
+        Avisar();
+    }
+
+    private void MotorBien()
+    {
+        Salud = Salud.Bien;
+        FallaMotorA = null;
+        _operaba = false;
+    }
+
+    /// «Reintentar ahora» cuando el motor no abre: empieza la cuenta de nuevo.
+    public void ReabrirMotor()
+    {
+        if (Salud != Salud.SinMotor || _cerrado) return;
+        _caidas.Clear();
+        Salud = Salud.Recuperando;
+        Avisar();
+        _ = Recuperar();
     }
 
     private void Manejar(JsonNode ev)
@@ -184,6 +391,10 @@ public sealed class Puente
         var manual = J.Bool(d["manual"]);
         if (estabaConectada && !Conectada && !manual) CortadaA = DateTime.Now;
         if (Conectada || manual) CortadaA = null;
+        // Después de una caída del motor: conectó, la desconectó el operador, o la switcher no contesta (eso
+        // ya es la franja de siempre).
+        if (Salud is Salud.Recuperando or Salud.Detenido && (Conectada || manual)) MotorBien();
+        else if (Salud == Salud.Recuperando && ErrorMotor is not null) MotorBien();
         if (Conectada) ErrorConexion = null;
         EstadoCargado = true;
     }
@@ -221,6 +432,7 @@ public sealed class Puente
         if (J.Bool(d["ok"]))
         {
             FallaTally = null;
+            _encendidas.Clear(); // lo primero que manda un motor que retoma es apagar lo que dejó el otro
         }
         else
         {
@@ -311,7 +523,7 @@ public sealed class Puente
 
     private async Task<JsonNode?> Llamar(string metodo, JsonObject? args = null)
     {
-        if (_motor is null) throw new MotorException("El motor no está abierto");
+        if (_motor is null) throw new MotorException(MotorException.Falla);
         return await _motor.Llamar(metodo, args);
     }
 
@@ -348,11 +560,17 @@ public sealed class Puente
         }
     }
 
-    public void ReconectarYa() => Conectar(MarcaActual, Host(MarcaActual), Puerto(MarcaActual), Entradas(MarcaActual));
+    public void ReconectarYa()
+    {
+        if (Salud == Salud.Detenido) _caidas.Clear(); // lo pide el operador: la cuenta empieza de nuevo
+        Conectar(MarcaActual, Host(MarcaActual), Puerto(MarcaActual), Entradas(MarcaActual));
+    }
 
     public async void Desconectar()
     {
         CortadaA = null;
+        _operaba = false;
+        if (Salud == Salud.Detenido) MotorBien();
         Avisar();
         try { await Llamar("disconnect"); } catch { }
     }

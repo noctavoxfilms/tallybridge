@@ -21,8 +21,8 @@ public sealed partial class MainWindow : Window
     private readonly Ventanas _ventanas;
     private readonly VistaTally _tally;
     private readonly string _version;
-    private Motor? _motor;
-    private bool _listo;
+    private bool _armada;
+    private Salud _saludAvisada = Salud.Bien;
     private bool _compacta;
     private readonly nint _hwnd;
     private Bandeja? _bandeja;
@@ -43,8 +43,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         var v = typeof(App).Assembly.GetName().Version;
         _version = v is null ? "2.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
-        _p = new Puente(DispatcherQueue);
-        _ventanas = new Ventanas(_p, Raiz);
+        _p = new Puente(accion => DispatcherQueue.TryEnqueue(() => accion()));
+        _ventanas = new Ventanas(_p, Raiz, _version) { Salir = Salir };
         _tally = new VistaTally(_p, _ventanas);
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Armar();
@@ -65,8 +65,7 @@ public sealed partial class MainWindow : Window
             Prueba.Anotar("Windows cierra la sesión");
             _saliendo = true;
             GuardarLugar();
-            _motor?.Dispose();
-            _motor = null;
+            _p.Cerrar();
         };
         _p.Cambio += Actualizar;
         Idioma.Cambio += Rearmar;
@@ -85,7 +84,7 @@ public sealed partial class MainWindow : Window
             _bandeja?.Dispose();
             _bandeja = null;
             // Al salir se apagan las cámaras que encendió TallyBridge: el motor lo hace al cerrarse (ELE-13).
-            _motor?.Dispose();
+            _p.Cerrar();
         };
         _ = Empezar();
     }
@@ -258,11 +257,8 @@ public sealed partial class MainWindow : Window
         Prueba.Anotar($"ventana abierta (.NET {Environment.Version}, {RuntimeInformation.OSDescription})");
         try
         {
-            _motor = new Motor(_version);
-            Prueba.Anotar($"motor abierto (proceso {_motor.Pid})");
-            await _p.Empezar(_motor, _version);
-            _listo = true;
-            Rearmar();
+            await _p.Empezar(_version);
+            Actualizar();
             Prueba.Anotar("pantalla lista: " + (_p.Operando ? "en operación, " + _p.MarcaActual.Id : "sin switcher") +
                           $", idioma {Idioma.Codigo}, compacta {_compacta}");
         }
@@ -274,23 +270,63 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private bool Listo => _listo || Idioma.Cargado;
+    /// Los textos vienen del motor: hasta que lleguen no hay ventana que armar.
+    private static bool Listo => Idioma.Cargado;
 
     private void Actualizar()
     {
-        if (!Listo) return;
+        if (!Listo)
+        {
+            if (_p.Salud == Salud.SinMotor) MostrarSinMotor();
+            return;
+        }
+        if (!_armada)
+        {
+            Rearmar();
+            return;
+        }
+        AvisarFalla();
         _tally.Actualizar();
         ActualizarEvento();
         ActualizarActividad();
         ActualizarBandeja();
     }
 
+    /// El motor no abrió ni una vez (falta el archivo o Windows lo bloquea): tampoco hay catálogo, así que
+    /// estos textos van acá (ELE-04).
+    private void MostrarSinMotor()
+    {
+        var es = Idioma.Codigo == "es";
+        _tally.Contenido.Children.Clear();
+        _tally.Contenido.Padding = new Thickness(24, 20, 24, 20);
+        _tally.Contenido.Children.Add(TB.Texto(es ? "TallyBridge no pudo arrancar" : "TallyBridge couldn't start", 22, null, FontWeights.Bold));
+        _tally.Contenido.Children.Add(TB.Texto(es
+            ? "No se abrió tallybridge-motor.exe, el programa que habla con la switcher. Puede que el antivirus lo haya bloqueado o borrado. Si pasa otra vez, instala TallyBridge de nuevo."
+            : "tallybridge-motor.exe, the program that talks to the switcher, didn't open. The antivirus may have blocked or deleted it. If it happens again, reinstall TallyBridge.", 15));
+        _tally.Contenido.Children.Add(TB.Texto(_p.ErrorAlAbrir, 13, TB.Txt2));
+        _tally.Contenido.Children.Add(TB.Boton(es ? "Reintentar" : "Try again", _p.ReabrirMotor));
+    }
+
     // MARK: Bandeja
+
+    /// Si el tally se detuvo con la ventana oculta o minimizada, una notificación: el color del ícono solo no
+    /// alcanza (Windows 11 lo guarda entre los ocultos).
+    private void AvisarFalla()
+    {
+        if (_p.Salud == _saludAvisada) return;
+        _saludAvisada = _p.Salud;
+        Prueba.Anotar("motor: " + _p.Salud);
+        if (_p.Salud is not (Salud.Detenido or Salud.SinMotor)) return;
+        var minimizada = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+        if (AppWindow.IsVisible && !minimizada) return;
+        _bandeja?.Avisar(L.T("ui.tallyStopped"), L.T("ui.tallyStoppedText"));
+    }
 
     /// El color del ícono y su texto de ayuda: estado de la switcher, lo que está al aire y la sala.
     private void ActualizarBandeja()
     {
-        var estado = _p.Operando && !_p.Conectada ? EstadoBandeja.Falla
+        var detenido = _p.Salud is Salud.Detenido or Salud.SinMotor;
+        var estado = detenido || _p.Operando && !_p.Conectada ? EstadoBandeja.Falla
             : _p.Conectada && _p.CamsPgm.Count > 0 ? EstadoBandeja.Aire
             : _p.Conectada ? EstadoBandeja.Conectada
             : EstadoBandeja.Libre;
@@ -299,7 +335,7 @@ public sealed partial class MainWindow : Window
             "TallyBridge",
             estado switch
             {
-                EstadoBandeja.Falla => L.T("ui.reconnecting"),
+                EstadoBandeja.Falla => L.T(detenido ? "ui.tallyStopped" : "ui.reconnecting"),
                 EstadoBandeja.Libre => L.T("ui.noSwitcher"),
                 _ => L.T("ui.connectedShort") + ": " + _p.NombreEquipo,
             },
@@ -344,8 +380,7 @@ public sealed partial class MainWindow : Window
         _bandeja?.Dispose();
         _bandeja = null;
         AppWindow.Hide();
-        _motor?.Dispose();
-        _motor = null;
+        _p.Cerrar();
         Close();
         Application.Current.Exit();
     }
@@ -353,6 +388,7 @@ public sealed partial class MainWindow : Window
     private void Rearmar()
     {
         if (!Listo) return;
+        _armada = true;
         _firmaEvento = "\u0000";
         _firmaActividad = "\u0000";
         _tally.Compacta = _compacta;

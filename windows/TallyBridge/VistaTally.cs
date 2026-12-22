@@ -72,14 +72,21 @@ public sealed class VistaTally
     private void ActualizarFranjas()
     {
         string firma;
-        if (_p.Operando && !_p.Conectada) firma = "cortada|" + _p.NombreEquipo + "|" + _p.CortadaA;
+        if (_p.Salud != Salud.Bien)
+            firma = $"motor|{_p.Salud}|{_p.Operando}|{_p.FallaMotorA}|{_p.ErrorAlAbrir}|{_p.QuedoEncendida}|{_p.ErrorConexion}";
+        else if (_p.Operando && !_p.Conectada) firma = "cortada|" + _p.NombreEquipo + "|" + _p.CortadaA;
         else if (_p.Operando && _p.FallaTally is string f) firma = "falla|" + f;
         else if (_p.Operando && !_p.HayEvento) firma = "sinevento";
         else firma = "";
         if (firma == _firmaFranjas) return;
         _firmaFranjas = firma;
         Franjas.Children.Clear();
-        if (_p.Operando && !_p.Conectada)
+        if (_p.Salud != Salud.Bien)
+        {
+            // El motor se cerró solo. Va antes que las demás: sin motor no hay tally de ninguna switcher.
+            if (FranjaMotor() is { } f1) Franjas.Children.Add(f1);
+        }
+        else if (_p.Operando && !_p.Conectada)
         {
             // Se cortó la switcher: queda la pantalla de operación, a oscuras, con esta franja.
             var cuando = _p.CortadaA is DateTime d ? TB.Hora(d) : "—";
@@ -95,6 +102,27 @@ public sealed class VistaTally
         else if (_p.Operando && !_p.HayEvento)
         {
             Franjas.Children.Add(TB.Franja(L.T("ui.noEventStripe"), (L.T("ui.connectEvent"), _ventanas.Evento)));
+        }
+    }
+
+    private FrameworkElement? FranjaMotor()
+    {
+        switch (_p.Salud)
+        {
+            case Salud.SinMotor:
+                var texto = _p.ErrorAlAbrir.Length > 0
+                    ? L.T("ui.engineWontOpen", ("error", _p.ErrorAlAbrir))
+                    : L.T("ui.engineGaveUp");
+                if (_p.QuedoEncendida) texto += " " + L.T("ui.engineCamsLit");
+                return TB.Franja(texto, (L.T("ui.retryNow"), _p.ReabrirMotor));
+            case Salud.Detenido:
+                return TB.Franja(_p.ErrorConexion is string e
+                    ? L.T("ui.connectFailed", ("error", L.Motor(e)))
+                    : L.T("ui.enginePaused"), (L.T("ui.reconnect"), _p.ReconectarYa));
+            default:
+                // Sin nada conectado se arregla en un instante y no hay tally que se haya perdido.
+                if (!_p.Operando) return null;
+                return TB.Franja(L.T("ui.engineRecovering", ("time", _p.FallaMotorA is DateTime d ? TB.Hora(d) : "—")));
         }
     }
 
@@ -206,7 +234,9 @@ public sealed class VistaTally
         }
         else
         {
-            _estadoEquipo.Text = _p.Conectando ? L.T("ui.reconnecting") : L.T("ui.noAnswer");
+            // Con el motor caído la switcher puede estar bien: no se dice «sin respuesta».
+            _estadoEquipo.Text = _p.Salud is Salud.Detenido or Salud.SinMotor ? L.T("ui.tallyStopped")
+                : _p.Conectando || _p.Salud == Salud.Recuperando ? L.T("ui.reconnecting") : L.T("ui.noAnswer");
             _estadoEquipo.Foreground = TB.P(TB.Orange);
             _estadoEquipo.FontWeight = FontWeights.SemiBold;
         }

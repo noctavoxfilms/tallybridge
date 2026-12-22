@@ -14,6 +14,7 @@ package core
 //	ifbReturnGrant {refresh?}       → token del retorno IFB (Program-Minus), errores con clave (ifb.go)
 //	ifbCueGrant                     → token de la sala del Cue del Director (ifb.go)
 //	ifbCueLease                     → qué Director tiene el Cue (ifb.go)
+//	resume      {config, onAir, reconnect} → seguir donde quedó un motor que se cerró solo (resume.go)
 //	shutdown    {reason?}           → apagar el tally antes de salir
 //	catalog                         → los textos en español e inglés (i18n/catalogo.json)
 //
@@ -159,6 +160,27 @@ func (e *Engine) call(method string, args []byte) (any, error) {
 		return e.IFBCueGrant(), nil
 	case "ifbCueLease":
 		return e.IFBCueLease(), nil
+
+	case "resume":
+		// config es la que tenía el motor anterior: se aplica sobre la guardada, que pudo quedar atrás.
+		var a struct {
+			Config    json.RawMessage `json:"config"`
+			OnAir     []int           `json:"onAir"`
+			Reconnect bool            `json:"reconnect"`
+		}
+		if err := json.Unmarshal(args, &a); err != nil {
+			return nil, err
+		}
+		c := e.configCopy()
+		if len(a.Config) > 0 {
+			if err := json.Unmarshal(a.Config, &c); err != nil {
+				return nil, err
+			}
+		}
+		if err := e.Resume(c, a.OnAir, a.Reconnect); err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
+		return map[string]any{"ok": true}, nil
 
 	case "shutdown":
 		var a struct {

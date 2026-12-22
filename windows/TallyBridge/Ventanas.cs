@@ -14,12 +14,17 @@ public sealed class Ventanas
 {
     private readonly Puente _p;
     private readonly FrameworkElement _raiz;
+    private readonly string _version;
     private bool _abierto;
 
-    public Ventanas(Puente p, FrameworkElement raiz)
+    /// «Salir de TallyBridge» desde los ajustes (en Windows el ícono de la bandeja suele quedar escondido).
+    public Action? Salir { get; init; }
+
+    public Ventanas(Puente p, FrameworkElement raiz, string version)
     {
         _p = p;
         _raiz = raiz;
+        _version = version;
     }
 
     private ContentDialog Nuevo(double ancho)
@@ -434,7 +439,13 @@ public sealed class Ventanas
         var d = Nuevo(520);
         d.CloseButtonText = L.T("ui.close");
         d.DefaultButton = ContentDialogButton.Close;
-        var abrirEvento = false;
+        // Lo que se abre cuando este diálogo termina de cerrarse (WinUI deja uno a la vez).
+        Action? despues = null;
+        void Cerrar(Action? luego)
+        {
+            despues = luego;
+            d.Hide();
+        }
 
         void Armar()
         {
@@ -455,12 +466,7 @@ public sealed class Ventanas
 
             var evento = new StackPanel { Spacing = 6 };
             evento.Children.Add(Etiqueta(L.T("ui.event")));
-            evento.Children.Add(TB.Boton(L.T("ui.eventMenu"), () =>
-            {
-                // El diálogo del evento se abre cuando este termina de cerrarse.
-                abrirEvento = true;
-                d.Hide();
-            }));
+            evento.Children.Add(TB.Boton(L.T("ui.eventMenu"), () => Cerrar(Evento)));
             panel.Children.Add(evento);
 
             var archivo = new StackPanel { Spacing = 6 };
@@ -470,12 +476,68 @@ public sealed class Ventanas
             archivo.Children.Add(ruta);
             panel.Children.Add(archivo);
 
-            panel.Children.Add(TB.Texto(L.T("ui.versionLabel", ("v", _p.Version)), 13, TB.Txt2));
+            panel.Children.Add(TB.Linea());
+            var pie = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            pie.Children.Add(TB.Boton(L.T("ui.about"), () => Cerrar(AcercaDe)));
+            pie.Children.Add(TB.Boton(L.T("ui.quit"), () => Cerrar(Salir)));
+            panel.Children.Add(pie);
             d.Content = panel;
         }
 
         Armar();
         await Mostrar(d);
-        if (abrirEvento) Evento();
+        despues?.Invoke();
+    }
+
+    // MARK: Acerca de
+
+    /// Versión, de quién es y las licencias de lo que lleva adentro (las letras y la biblioteca del motor
+    /// piden que su aviso vaya con el programa).
+    public async void AcercaDe()
+    {
+        if (_abierto) return;
+        var d = Nuevo(560);
+        d.Title = "TallyBridge";
+        d.CloseButtonText = L.T("ui.close");
+        d.DefaultButton = ContentDialogButton.Close;
+        var panel = new StackPanel { Spacing = 14 };
+        panel.Children.Add(TB.Texto(L.T("ui.versionLabel", ("v", _version)), 15));
+        panel.Children.Add(TB.Texto(L.T("ui.aboutText"), 14, TB.Hex(0xDDDDDD)));
+        panel.Children.Add(TB.Texto("Copyright © 2025 Noctavox", 14, TB.Txt2));
+        panel.Children.Add(new HyperlinkButton
+        {
+            Content = "tallycomm.com",
+            NavigateUri = new Uri("https://tallycomm.com"),
+            Padding = new Thickness(0),
+        });
+
+        var licencias = new StackPanel { Spacing = 14 };
+        licencias.Children.Add(TB.Texto(L.T("ui.aboutBrands"), 13, TB.Txt2));
+        foreach (var (nombre, archivo) in new[]
+                 {
+                     ("Barlow Condensed", @"Assets\Fonts\OFL-BarlowCondensed.txt"),
+                     ("Share Tech Mono", @"Assets\Fonts\OFL-ShareTechMono.txt"),
+                     ("coder/websocket", @"Assets\licencia-websocket.txt"),
+                 })
+        {
+            string texto;
+            try { texto = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, archivo)).Trim(); }
+            catch { continue; }
+            var uno = new StackPanel { Spacing = 4 };
+            uno.Children.Add(TB.Texto(nombre, 14, null, FontWeights.SemiBold));
+            var t = TB.Texto(texto, 12, TB.Txt2);
+            t.IsTextSelectionEnabled = true;
+            uno.Children.Add(t);
+            licencias.Children.Add(uno);
+        }
+        panel.Children.Add(new Expander
+        {
+            Header = L.T("ui.aboutLicenses"),
+            Content = new ScrollViewer { Content = licencias, MaxHeight = 260, Padding = new Thickness(0, 0, 14, 0) },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        });
+        d.Content = panel;
+        await Mostrar(d);
     }
 }
