@@ -517,7 +517,12 @@ public sealed partial class MainWindow : Window
         if (compacta == _compacta) return;
         _compacta = compacta;
         ArmarRutas();
-        Rearmar();
+        if (!_armada) return;
+        _tally.Compacta = _compacta;
+        _tally.Rearmar();
+        _vistaIfb.Compacta = _compacta;
+        _firmaActividad = "\u0000"; // muestra una línea o dos
+        ActualizarActividad();
     }
 
     /// El evento de TallyComm, arriba: la sala, o «Sin evento». Abre el diálogo del evento.

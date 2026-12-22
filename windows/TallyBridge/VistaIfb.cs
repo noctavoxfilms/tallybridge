@@ -27,7 +27,22 @@ public sealed class VistaIfb
     public StackPanel Contenido { get; } = new();
     public Grid Botones { get; } = new() { ColumnSpacing = 10 };
 
-    public bool Compacta { get; set; }
+    /// La ventana angosta solo cambia los márgenes. No se vuelve a armar: se perderían el foco y el menú abierto, y
+    /// cada pantalla armada de nuevo deja unos 2 MB sin soltar (medido con pruebas/estres.ps1).
+    public bool Compacta
+    {
+        get => _compacta;
+        set
+        {
+            if (_compacta == value) return;
+            _compacta = value;
+            Margenes();
+            _firmaFranjas = "\u0000";
+            if (_armada) Actualizar();
+        }
+    }
+
+    private bool _compacta;
 
     private string _firmaFranjas = "\u0000", _firmaEstado = "\u0000", _firmaEscuchas = "\u0000", _firmaMenu = "\u0000";
 
@@ -52,7 +67,14 @@ public sealed class VistaIfb
         _i.CambioNiveles += ActualizarNiveles;
     }
 
-    /// Vuelve a armar todo (cambio de idioma o de tamaño).
+    private void Margenes()
+    {
+        Contenido.Spacing = Compacta ? 16 : 18;
+        Contenido.Padding = Compacta ? new Thickness(18, 16, 18, 16) : new Thickness(24, 20, 24, 20);
+        Botones.Padding = Compacta ? new Thickness(18, 0, 18, 16) : new Thickness(24, 12, 24, 20);
+    }
+
+    /// Vuelve a armar todo (al abrir y al cambiar de idioma).
     public void Rearmar()
     {
         _menu?.Hide();
@@ -67,8 +89,7 @@ public sealed class VistaIfb
     private void Armar()
     {
         Contenido.Children.Clear();
-        Contenido.Spacing = Compacta ? 16 : 18;
-        Contenido.Padding = Compacta ? new Thickness(18, 16, 18, 16) : new Thickness(24, 20, 24, 20);
+        Margenes();
 
         // Cabecera: el título y el estado de la ruta.
         var cabeza = new Grid { MinHeight = 30, ColumnSpacing = 12 };
@@ -152,7 +173,6 @@ public sealed class VistaIfb
         Botones.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Botones.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Botones.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Botones.Padding = Compacta ? new Thickness(18, 0, 18, 16) : new Thickness(24, 12, 24, 20);
 
         // El motivo por el que no se puede iniciar va escrito: Windows no muestra la ayuda de un botón apagado.
         _sinEvento = TB.Texto(L.T("ui.ifbNeedEvent"), 14, TB.Txt2);
