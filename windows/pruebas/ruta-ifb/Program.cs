@@ -298,6 +298,10 @@ static class Programa
         Ver("calla: conectado, sin hablar", await Esperar(() => I.Cue == EstadoCue.Conectado && !I.Niveles.Bajado));
         await Evento(new() { ["paused"] = true });
         Ver("evento en pausa", await Esperar(() => I.Cue == EstadoCue.Pausa) && I.Fase == FaseIfb.Publicando);
+        // «Bajado» se apaga al empezar a subir, y el programa tarda un cuarto de segundo en volver del todo. Desde que
+        // el Bridge se entera de la pausa al instante (`hold`), medir enseguida agarraba esa subida (−13,4 en vez de
+        // −12,3, una vez en GitHub el 24 dic 2026).
+        await Task.Delay(500);
         n = await talent.Nivel();
         Ver("el programa sigue en la pausa", Cerca(n, -12.3), n);
         await Evento(new() { ["paused"] = false, ["lease"] = "" });
