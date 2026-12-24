@@ -44,6 +44,10 @@ type IFBLease struct {
 	Identity string `json:"identity,omitempty"`
 	// Paused: el evento está en pausa (D-18, Javier 18 dic 2026). El retorno sigue; el Cue no.
 	Paused bool `json:"paused,omitempty"`
+	// Hold: el servidor retiene esta respuesta hasta que el turno cambie, como mucho estos milisegundos (TallyComm
+	// desde el 24 dic 2026). Con eso la app vuelve a preguntar enseguida, sin esperar un segundo, y se entera del
+	// turno en el momento. 0: un servidor anterior, que contesta siempre al instante; ahí se sondea cada segundo.
+	Hold int `json:"hold,omitempty"`
 	IFBError
 }
 
@@ -201,10 +205,14 @@ func parseLease(b []byte) IFBLease {
 		Active   any `json:"active"`
 		Identity any `json:"identity"`
 		Paused   any `json:"paused"`
+		Hold     any `json:"hold"`
 	}
 	_ = json.Unmarshal(b, &d)
 	l := IFBLease{OK: true}
 	l.Paused, _ = d.Paused.(bool)
+	if h, _ := d.Hold.(float64); h > 0 && h <= 10000 {
+		l.Hold = int(h)
+	}
 	if a, _ := d.Active.(bool); a {
 		if id, ok := d.Identity.(string); ok && id != "" {
 			l.Active, l.Identity = true, id

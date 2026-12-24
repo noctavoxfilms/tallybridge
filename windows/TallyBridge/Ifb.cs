@@ -982,14 +982,21 @@ public sealed class Ifb
             _cueConectado = true;
             _errorCue = null;
             ActualizarCue();
-            // Quién tiene el turno, cada segundo y de a un pedido por vez (D-04).
+            // Quién tiene el turno, de a un pedido por vez (D-04). Con un servidor que retiene la respuesta hasta que
+            // el turno cambie (`hold`, TallyComm desde el 24 dic 2026) se vuelve a preguntar enseguida: así el Bridge
+            // se entera en el momento en que el Director aprieta, y no hasta un segundo después. Con uno anterior,
+            // cada segundo.
+            var espera = 1000;
             while (_cueConectado)
             {
-                await Task.Delay(1000);
+                if (espera > 0) await Task.Delay(espera);
                 if (g != _genCue) return;
                 if (!_cueConectado) break;
+                var desde = Environment.TickCount64;
                 var t = await PedirTurno();
                 if (g != _genCue) return;
+                // Nunca más de 20 pedidos por segundo, aunque el servidor conteste al instante.
+                espera = (J.Int(t?["hold"]) ?? 0) > 0 ? (int)Math.Max(0, 50 - (Environment.TickCount64 - desde)) : 1000;
                 var antes = _director;
                 AplicarTurno(t);
                 if (_director != antes)

@@ -269,6 +269,20 @@ func TestIFBCue(t *testing.T) {
 			t.Errorf("%s: %+v", body, l)
 		}
 	}
+	// El servidor avisa cuánto retiene la respuesta (24 dic 2026); sin eso, o con algo raro, se sondea cada segundo.
+	for body, want := range map[string]int{
+		`{"active":false,"hold":1500}`:               1500,
+		`{"active":true,"identity":"d","hold":1500}`: 1500,
+		`{"active":false}`:                           0,
+		`{"active":false,"hold":"1500"}`:             0,
+		`{"active":false,"hold":-5}`:                 0,
+		`{"active":false,"hold":99999999}`:           0,
+	} {
+		f.on("/api/ifb/cue-state", 200, body)
+		if l := e.IFBCueLease(); !l.OK || l.Hold != want {
+			t.Errorf("%s: %+v", body, l)
+		}
+	}
 	// D-18: el evento en pausa (el servidor lo dice desde el 18 dic 2026; antes era solo active:false).
 	for body, want := range map[string]bool{
 		`{"active":false,"paused":true}`: true,

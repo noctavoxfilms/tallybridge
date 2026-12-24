@@ -91,16 +91,23 @@ final class CueLink {
         leaseError = nil
         eventPaused = Self.paused(d["lease"])
         apply(Self.leaseIdentity(d["lease"]))
-        // CUE-05 y D-04: sondeo cada segundo, de a un pedido por vez.
+        // CUE-05 y D-04: de a un pedido por vez. Con un servidor que retiene la respuesta hasta que el turno cambie
+        // (`hold`, TallyComm desde el 24 dic 2026) se vuelve a preguntar enseguida: así el Bridge se entera en el
+        // momento en que el Director aprieta, y no hasta un segundo después. Con uno anterior, cada segundo.
+        var espera = Duration.seconds(1)
         while running, g == gen, !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: espera)
             guard running, g == gen else { return }
+            let desde = ContinuousClock.now
             let l = try? await Engine.shared.call("ifbCueLease")
             guard running, g == gen else { return }
+            espera = .seconds(1)
             if let l = l as? [String: Any], l["ok"] as? Bool == true {
                 leaseError = nil
                 eventPaused = Self.paused(l)
                 apply(Self.leaseIdentity(l))
+                // Nunca más de 20 pedidos por segundo, aunque el servidor conteste al instante.
+                if (l["hold"] as? Int ?? 0) > 0 { espera = max(.zero, .milliseconds(50) - (ContinuousClock.now - desde)) }
             } else {
                 // CUE-06: sin lease conocido, el programa vuelve sin duck, y la línea dice «no disponible».
                 leaseError = Self.errorText(l as? [String: Any])

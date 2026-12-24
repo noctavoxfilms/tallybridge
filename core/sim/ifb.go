@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -29,7 +30,10 @@ type IFB struct {
 	paused  bool // D-18: el evento en pausa (el retorno sigue; el Cue no)
 	talent  []string
 	lease   string
+	told    string // lo último que se le contestó al Bridge en cue-state
 	Calls   map[string]int
+	// Hold: como TallyComm desde el 24 dic 2026, retiene cue-state hasta que el turno cambie. 0: contesta al instante.
+	Hold time.Duration
 }
 
 func NewIFB(key string) *IFB {
@@ -126,9 +130,34 @@ func (f *IFB) cueState(w http.ResponseWriter, r *http.Request) {
 	if _, ok := f.check(w, r, "cue-state"); !ok {
 		return
 	}
+	key := func(v map[string]any) string {
+		id, _ := v["identity"].(string)
+		p, _ := v["paused"].(bool)
+		return fmt.Sprint(id, p)
+	}
+	f.mu.Lock()
+	hold, v := f.Hold, f.leaseView()
+	wait := hold > 0 && f.told != "" && f.told == key(v)
+	f.mu.Unlock()
+	for fin := time.Now().Add(hold); wait && time.Now().Before(fin); {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
+		f.mu.Lock()
+		v = f.leaseView()
+		wait = f.told == key(v)
+		f.mu.Unlock()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	reply(w, 200, f.leaseView())
+	v = f.leaseView()
+	f.told = key(v)
+	if hold > 0 {
+		v["hold"] = hold.Milliseconds()
+	}
+	reply(w, 200, v)
 }
 
 func (f *IFB) control(w http.ResponseWriter, r *http.Request) {
@@ -137,6 +166,7 @@ func (f *IFB) control(w http.ResponseWriter, r *http.Request) {
 		Paused  *bool     `json:"paused"`
 		Talent  *[]string `json:"talent"`
 		Lease   *string   `json:"lease"`
+		Hold    *int      `json:"hold"` // milisegundos
 	}
 	json.NewDecoder(r.Body).Decode(&b)
 	f.mu.Lock()
@@ -152,6 +182,9 @@ func (f *IFB) control(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.Lease != nil {
 		f.lease = *b.Lease
+	}
+	if b.Hold != nil {
+		f.Hold = time.Duration(*b.Hold) * time.Millisecond
 	}
 	reply(w, 200, map[string]any{"started": f.started, "paused": f.paused, "talent": f.talent, "lease": f.lease, "calls": f.Calls})
 }
