@@ -15,6 +15,7 @@ public static class W {
     return l;
   }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
@@ -78,7 +79,11 @@ function FotoMenu($nombre) {
   $b = New-Object Drawing.Bitmap ($v.R - $v.L), ($v.B - $v.T); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($v.L, $v.T, 0, 0, $b.Size); $g.Dispose()
   $b.Save("$env:TEMP\$nombre", [Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); "menú: $($v.R - $v.L)x$($v.B - $v.T)"
 }
-function Tamano($ancho, $alto) { [W]::SetWindowPos((Principal).H, [IntPtr]::Zero, 0, 0, $ancho, $alto, 0x16) | Out-Null }
+# La escala de la pantalla donde está la ventana (1,25 con Windows al 125 %). Los tamaños de estas funciones van en
+# píxeles de la app, como los ve quien la usa: con la pantalla al 125 %, 1200 de ancho son 1500 píxeles reales. Sin
+# esto, a 1200 reales la app ya no tiene lugar para las dos columnas (960) y las apila, con las franjas arriba.
+function Escala { $d = [W]::GetDpiForWindow((Principal).H); if ($d -gt 0) { $d / 96.0 } else { 1.0 } }
+function Tamano($ancho, $alto) { $e = Escala; [W]::SetWindowPos((Principal).H, [IntPtr]::Zero, 0, 0, [int]($ancho * $e), [int]($alto * $e), 0x16) | Out-Null }
 # El aviso de Windows que lleva este título, si aparece en esos segundos. De los avisos de otras apps no se lee ni escribe nada.
 function Aviso($titulo, $segundos) {
   $A = [System.Windows.Automation.AutomationElement]; $si = [System.Windows.Automation.Condition]::TrueCondition
@@ -94,4 +99,4 @@ function Aviso($titulo, $segundos) {
   "sin aviso: $titulo"
 }
 # Los textos de la columna del IFB (la ventana ancha).
-function Ifb { $x = (Principal).R.L + 780; ((Todos | ForEach-Object { $_.Current } | Where-Object { $_.Name -and $_.BoundingRectangle.Left -gt $x } | ForEach-Object { $_.Name }) -join ' / ') }
+function Ifb { $x = (Principal).R.L + 780 * (Escala); ((Todos | ForEach-Object { $_.Current } | Where-Object { $_.Name -and $_.BoundingRectangle.Left -gt $x } | ForEach-Object { $_.Name }) -join ' / ') }

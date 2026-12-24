@@ -37,6 +37,11 @@ terminal de administrador. **No desinstalar OpenSSH.Server**: reinstalarlo tarda
 8. `./correr.sh ifb/abrir-app.ps1 SIM=…`: abre la app para mirar el IFB. `SIM=0`, la configuración de Javier; `SIM=1`, una
    aparte, con una Osee simulada y entradas de audio de mentira; `SIM=2 URL= SALA= CLAVE=`, el evento del estudio.
 
+**La escala de la pantalla** (24 dic 2026): la laptop está al 125 %. `Tamano` y la ventana que abre `ifb/abrir-app.ps1`
+van en píxeles de la app (1200 de ancho son 1500 reales), y las fotos salen de ese tamaño real. A 1200 reales la app
+apila las dos columnas y las franjas de falla quedan arriba, fuera de lo que lee `Ifb`: así fallaron tres pasos del
+estudio. Las capturas de la Store (`TIENDA=`) siguen con su tamaño fijo.
+
 **Entradas de audio de mentira:** con `TALLYBRIDGE_IFB_ENTRADAS=<archivo>`, `tallybridge-ifb.exe` lee de ahí sus entradas
 (`id|nombre|canales|bus|micrófono 0/1|nivel en dBFS`, o `denied` / `failed`) y les pone un tono. Se puede cambiar el archivo
 con la app abierta: quitar la línea es desenchufarla.

@@ -21,6 +21,10 @@ usb-2|GoStream Duet USB|2|usb|1|-14
 root-1|CABLE Output (VB-Audio Virtual Cable)|2|root|1|-20
 '@
 $tienda = '__TIENDA__' -in 'es', 'en'; $idioma = 'es'; $ventana = '156,24,1200,748'; $osee = ''; $historia = ''
+# El tamaño guardado va en píxeles reales: con la pantalla al 125 % hacen falta 1500 para que la app tenga sus 1200.
+$escala = [double]((Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI) / 96
+if ($escala -lt 1) { $escala = 1 }
+$ventana = '156,24,{0},{1}' -f [int](1200 * $escala), [int](748 * $escala)
 if ($tienda) {
   $idioma = '__TIENDA__'; $ventana = '8,2,1488,790'; $osee = '"switcher":"osee","oseeHost":"__OSEE__",'; $historia = '"osee":["__OSEE__"]'
   $n = if ($idioma -eq 'es') { 'Interfaz de audio USB', 'Micrófono' } else { 'USB Audio Interface', 'Microphone' }
