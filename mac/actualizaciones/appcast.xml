@@ -3,15 +3,15 @@
     <channel>
         <title>TallyBridge</title>
         <item>
-            <title>2.0.2</title>
-            <pubDate>Thu, 24 Dec 2026 12:23:50 -0600</pubDate>
-            <sparkle:version>3</sparkle:version>
-            <sparkle:shortVersionString>2.0.2</sparkle:shortVersionString>
+            <title>2.0.3</title>
+            <pubDate>Thu, 24 Dec 2026 14:27:14 -0600</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>2.0.3</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>TallyBridge 2.0.2 para Mac.</p>
-<ul><li>El Talent oye al Director apenas aprieta. Antes TallyBridge preguntaba una vez por segundo quién tenía el turno, y la voz del Director podía tardar hasta un segundo en entrar al retorno. Ahora TallyComm le avisa en el momento: en las pruebas pasó de entre medio segundo y un segundo a un cuarto de segundo.</li><li>Al soltar, el audio de programa vuelve a su nivel igual de rápido.</li></ul>
+            <description><![CDATA[<p>TallyBridge 2.0.3 para Mac.</p>
+<ul><li>El Talent oye al Director desde la primera sílaba. TallyBridge ya está recibiendo la voz del Director antes de que apriete «Hablarle» en la app de TallyComm, y al apretar solo la pasa al retorno. Antes empezaba a recibirla recién en ese momento y se perdía cerca de un cuarto de segundo en cada pulsación.</li><li>Sigue llegando al Talent solo la voz del Director que tiene el turno, y solo mientras mantiene el botón.</li></ul>
 ]]></description>
-            <enclosure url="https://github.com/noctavoxfilms/tallybridge/releases/download/v2.0.2/TallyBridge-2.0.2.dmg" length="35968410" type="application/octet-stream" sparkle:edSignature="KHPVK5umjW+Nr9JnueScit6cgcRqsfNuXUwKWArpAkMDvf0YVN0N7keKft/WxAXkCnifSpx1HMbOcIsnGHvsBQ=="/>
+            <enclosure url="https://github.com/noctavoxfilms/tallybridge/releases/download/v2.0.3/TallyBridge-2.0.3.dmg" length="35968162" type="application/octet-stream" sparkle:edSignature="HjSAXbrPTHsp38ZCs4m76JxzyN97T8YHRrsVtFxUoxcXqfaG7CiVx5KEQQ1rAzkaGtA9+pqdG43KLMC2VOyNAA=="/>
         </item>
     </channel>
 </rss>
