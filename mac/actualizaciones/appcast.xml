@@ -3,15 +3,15 @@
     <channel>
         <title>TallyBridge</title>
         <item>
-            <title>2.0.1</title>
-            <pubDate>Fri, 18 Dec 2026 13:44:35 -0600</pubDate>
-            <sparkle:version>2</sparkle:version>
-            <sparkle:shortVersionString>2.0.1</sparkle:shortVersionString>
+            <title>2.0.2</title>
+            <pubDate>Thu, 24 Dec 2026 12:23:50 -0600</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>2.0.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>TallyBridge 2.0.1 para Mac.</p>
-<ul><li>El tally sigue mejor los cortes rápidos. Cada corte avisa a TallyComm solo del bus que cambió y, si TallyComm tarda en contestar, los cortes que quedaron en medio ya no se envían: llega directo el último. En una prueba con una Osee, diez cortes en nueve segundos dejaban a la 2.0.0 hasta un segundo atrasada.</li><li>Si se pierde el aviso de un corte que dejaba el program vacío, ahora también se repara.</li></ul>
+            <description><![CDATA[<p>TallyBridge 2.0.2 para Mac.</p>
+<ul><li>El Talent oye al Director apenas aprieta. Antes TallyBridge preguntaba una vez por segundo quién tenía el turno, y la voz del Director podía tardar hasta un segundo en entrar al retorno. Ahora TallyComm le avisa en el momento: en las pruebas pasó de entre medio segundo y un segundo a un cuarto de segundo.</li><li>Al soltar, el audio de programa vuelve a su nivel igual de rápido.</li></ul>
 ]]></description>
-            <enclosure url="https://github.com/noctavoxfilms/tallybridge/releases/download/v2.0.1/TallyBridge-2.0.1.dmg" length="35966307" type="application/octet-stream" sparkle:edSignature="9vK6Y71Md6JZblhRBef/++wOuzXaXHqvsuHEm1x9PdkblxCRfJUrtlkoVAaEhOpEWV2Xo+qtoi2WMMRxybJFAw=="/>
+            <enclosure url="https://github.com/noctavoxfilms/tallybridge/releases/download/v2.0.2/TallyBridge-2.0.2.dmg" length="35968410" type="application/octet-stream" sparkle:edSignature="KHPVK5umjW+Nr9JnueScit6cgcRqsfNuXUwKWArpAkMDvf0YVN0N7keKft/WxAXkCnifSpx1HMbOcIsnGHvsBQ=="/>
         </item>
     </channel>
 </rss>
