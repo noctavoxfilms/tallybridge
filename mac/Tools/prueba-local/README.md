@@ -17,6 +17,9 @@ Nada de esto toca la sala real, la Osee ni el servidor de producción.
 | `talent.sh` | `talent.sh <log> <segundos>`: un Talent de prueba que escucha el retorno e imprime nivel (dBFS) y frecuencia cada 100 ms. |
 | `director.sh` | `director.sh <log> <segundos>`: un Director que publica el Cue (500 Hz, 2 s sí y 2 s no). |
 
+Para medir esperas: `IFB_VENTANA_MS=10 ifbprueba talent …` anota el nivel cada 10 ms con la hora en milisegundos, y un
+Director con tono continuo (`… 500 -20 1000 0 <segundos>`); el turno se da y se quita con `POST /sim/ifb` (`lease`).
+
 Compilar los `.swift` con `swiftc -O <archivo>.swift -o <nombre>`. `talent.sh` y `director.sh` usan
 `mac/.build/debug/ifbprueba` (`swift build --product ifbprueba` en `mac/`).
 

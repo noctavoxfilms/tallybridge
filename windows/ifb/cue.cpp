@@ -41,8 +41,13 @@ struct Cue::Session : RoomSession {
     std::map<std::string, Pub> pubs; // por SID; solo desde la cola
     bool watching = false;           // hay una revisión pendiente; solo desde la cola
 
-    bool wanted(const Pub& x) const {
-        return !owner.director_.empty() && x.identity == owner.director_ && x.pub->name() == owner.trackName_;
+    // Desde la 2.0.3 se recibe de antemano la pista de Cue de cada Director que está en la sala (la app nativa entra
+    // antes de hablar, con la pista silenciada) y al llegar el lease solo se la pasa a la mezcla: suscribirse recién
+    // ahí eran 0,25 s más de espera en cada pulsación. A la sala solo entra quien el servidor autoriza como Director.
+    bool receives(const Pub& x) const { return x.pub->name() == owner.trackName_; }
+    /// A la mezcla, solo la pista del Director que tiene el lease.
+    bool mixes(const Pub& x) const {
+        return !owner.director_.empty() && x.identity == owner.director_ && receives(x);
     }
 
     void add(livekit::RemoteParticipant* p, std::shared_ptr<livekit::RemoteTrackPublication> pub) {
@@ -63,8 +68,8 @@ struct Cue::Session : RoomSession {
     void onTrackSubscribed(livekit::Room&, const livekit::TrackSubscribedEvent& e) override {
         if (!e.participant || !e.publication || !e.track) return;
         later([this, id = e.participant->identity(), name = e.publication->name(), t = e.track] {
-            if (id == owner.director_ && name == owner.trackName_) owner.attach(t);
-            else owner.reconcile(*this); // llegó tarde: ya no es el Director elegido
+            // Si no es la del Director elegido, queda recibida y sin mezclar.
+            if (!owner.director_.empty() && id == owner.director_ && name == owner.trackName_) owner.attach(t);
         });
     }
     void onTrackUnsubscribed(livekit::Room&, const livekit::TrackUnsubscribedEvent& e) override {
@@ -142,15 +147,15 @@ void Cue::setDirector(const std::string& id) {
     });
 }
 
-/// Suscrito solo a la pista del Director elegido.
+/// Suscrito a las pistas de Cue de la sala; a la mezcla, solo la del Director elegido.
 void Cue::reconcile(Session& s) {
     for (auto& [sid, x] : s.pubs) {
-        const bool want = s.wanted(x);
+        const bool want = s.receives(x), mix = s.mixes(x);
         if (want != x.pub->subscribed()) {
             try { x.pub->setSubscribed(want); } catch (const std::exception& e) { std::fprintf(stderr, "setSubscribed: %s\n", e.what()); }
         }
-        if (want && x.pub->track() && !(reader_ && reader_->track->sid() == x.pub->track()->sid())) attach(x.pub->track());
-        if (want && !reader_) watch(s, std::chrono::seconds(1));
+        if (mix && x.pub->track() && !(reader_ && reader_->track->sid() == x.pub->track()->sid())) attach(x.pub->track());
+        if (mix && !reader_) watch(s, std::chrono::seconds(1));
     }
 }
 
@@ -164,7 +169,7 @@ void Cue::watch(Session& s, std::chrono::milliseconds delay) {
         p->watching = false;
         if (reader_) return;
         for (auto& [sid, x] : p->pubs) {
-            if (!p->wanted(x)) continue;
+            if (!p->mixes(x)) continue;
             try { x.pub->setSubscribed(true); } catch (const std::exception& e) { std::fprintf(stderr, "setSubscribed: %s\n", e.what()); }
             watch(*p, std::chrono::seconds(1));
         }

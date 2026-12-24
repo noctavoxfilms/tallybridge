@@ -3,6 +3,7 @@
 //
 //   ifbprueba talent   <url> <token> <segundos>
 //       Escucha y escribe cada 100 ms: nivel (dBFS RMS) y frecuencia (por cruces por cero) de lo que llega.
+//       Con IFB_VENTANA_MS=10 escribe cada 10 ms (para medir esperas), con la hora del reloj en milisegundos.
 //   ifbprueba director <url> <token> <hz> <dBFS> <seg-encendido> <seg-apagado> <segundos>
 //       Publica `ifb-director-cue` con un tono que se prende y se apaga.
 
@@ -12,6 +13,7 @@ import LiveKit
 
 final class Meter: NSObject, AudioRenderer, @unchecked Sendable {
     let start = Date()
+    let ventana = Double(ProcessInfo.processInfo.environment["IFB_VENTANA_MS"] ?? "") ?? 100
     var sumSq = 0.0, n = 0, zc = 0, last: Float = 0, rate = 48000.0
     func render(pcmBuffer b: AVAudioPCMBuffer) {
         rate = b.format.sampleRate
@@ -24,9 +26,10 @@ final class Meter: NSObject, AudioRenderer, @unchecked Sendable {
             sumSq += Double(s * s); n += 1
             if (s < 0) != (last < 0) { zc += 1 }
             last = s
-            if n >= Int(rate / 10) {
+            if n >= Int(rate * ventana / 1000) {
                 let db = sumSq > 0 ? 10 * log10(sumSq / Double(n)) : -120
-                print(String(format: "t=%6.2f rms=%6.1f hz=%5.0f", Date().timeIntervalSince(start), db, Double(zc) * rate / Double(n) / 2))
+                if ventana < 100 { print(String(format: "ms=%.0f rms=%6.1f", Date().timeIntervalSince1970 * 1000, db)) }
+                else { print(String(format: "t=%6.2f rms=%6.1f hz=%5.0f", Date().timeIntervalSince(start), db, Double(zc) * rate / Double(n) / 2)) }
                 fflush(stdout)
                 sumSq = 0; n = 0; zc = 0
             }

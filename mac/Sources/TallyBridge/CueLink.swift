@@ -1,5 +1,10 @@
-// El Cue privado del Director (inventario CUE-01 a CUE-19): sala `<sala>-ifb-cue`, una sola pista
-// suscrita (la del Director que tiene el lease) y nunca reproducida en la Mac: va directo a la mezcla.
+// El Cue privado del Director (inventario CUE-01 a CUE-19): sala `<sala>-ifb-cue`. A la mezcla va una sola pista, la
+// del Director que tiene el lease, y nunca se reproduce en la Mac.
+//
+// Desde la 2.0.3 el Bridge recibe de antemano la pista de cada Director que está en la sala (la app nativa entra
+// antes de hablar, con la pista silenciada) y al llegar el lease solo la pasa a la mezcla. Antes se suscribía recién
+// ahí, y eso eran 0,25 s más de espera en cada pulsación (medido el 24 dic 2026). A esa sala solo entra quien el
+// servidor autoriza como Director, y solo a publicar.
 
 import Foundation
 import IFBDSP
@@ -142,7 +147,7 @@ final class CueLink {
             self.reconcile()
         }
         ev.onSubscribed = { [weak self] p, pub in
-            guard let self, g == self.gen, self.wanted(p, pub), let t = pub.track as? RemoteAudioTrack else { return }
+            guard let self, g == self.gen, self.mixes(p, pub), let t = pub.track as? RemoteAudioTrack else { return }
             self.attach(t)
         }
         ev.onUnsubscribed = { [weak self] p, pub in
@@ -172,19 +177,24 @@ final class CueLink {
         reconcile()
     }
 
-    /// CUE-08: solo la pista del Director del lease, con el nombre del token y de audio.
-    private func wanted(_ p: RemoteParticipant, _ pub: RemoteTrackPublication) -> Bool {
+    /// Se recibe toda pista de Cue de la sala (de audio y con el nombre del token), tenga o no el lease su dueño.
+    private func receives(_ pub: RemoteTrackPublication) -> Bool {
+        pub.name == trackName && pub.kind == .audio
+    }
+
+    /// CUE-08: a la mezcla, solo la pista del Director del lease.
+    private func mixes(_ p: RemoteParticipant, _ pub: RemoteTrackPublication) -> Bool {
         guard let d = director else { return false }
-        return p.identity?.stringValue == d && pub.name == trackName && pub.kind == .audio
+        return p.identity?.stringValue == d && receives(pub)
     }
 
     private func reconcile() {
         guard let r = room else { return }
         for p in r.remoteParticipants.values {
             for case let pub as RemoteTrackPublication in p.trackPublications.values {
-                let want = wanted(p, pub)
+                let want = receives(pub)
                 if want != pub.isSubscribed { Task { try? await pub.set(subscribed: want) } }
-                if want, let t = pub.track as? RemoteAudioTrack, track !== t { attach(t) }
+                if mixes(p, pub), let t = pub.track as? RemoteAudioTrack, track !== t { attach(t) }
             }
         }
     }
