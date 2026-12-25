@@ -98,8 +98,10 @@ func New(path, version string) *Engine {
 	if err != nil {
 		e.log("No se pudo cargar la configuración: "+err.Error(), "warn", "logConfigLoadFail", map[string]any{"err": err.Error()})
 	}
-	// Como la 1.5: no conecta sola al abrir. La ventana ofrece la sesión anterior con un clic.
-	if e.cfg.Switcher != "" && strings.TrimSpace(e.cfg.TallyRoom) != "" {
+	// Como la 1.5: no conecta sola al abrir. La ventana ofrece la sesión anterior con un clic, y solo si alguna vez
+	// conectó (hay una dirección en el historial): con un switcher elegido que nunca conectó, la ventana no muestra
+	// «Última sesión», y este aviso anunciaba un botón que no estaba (visto el 25 dic 2026).
+	if e.cfg.Switcher != "" && strings.TrimSpace(e.cfg.TallyRoom) != "" && len(e.history[e.cfg.Switcher]) > 0 {
 		e.log("Sesión anterior disponible: "+e.cfg.Switcher, "info", "logPrevSession", map[string]any{"name": e.cfg.Switcher})
 	}
 	return e
