@@ -24,8 +24,14 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 
 **Probado el 29 dic 2026:** las otras 7 marcas (con equipos de mentira: `core/cmd/marcas`), BUSCAR desde la ventana, cambiar el
 mapeo, OBS con contraseña, un equipo que se cae y vuelve, y un evento entero de 38 pasos con el talento en un Samsung.
-**Sin probar en Windows, aunque el código está:** lo que cambió ese día en la ventana (PREVIEW en el ancho mínimo y la cuenta del
-registro al limpiar), una Osee de verdad con esta versión, y un apagado o cierre de sesión de verdad (se probó con el aviso simulado).
+La 2.0.4 armada en GitHub (corrida 52650380961), en la laptop: abre sin bloqueos, PREVIEW cabe en el ancho mínimo, y con un plan
+sin IFB sale «El plan de este evento no incluye IFB y retorno de programa. El tally sigue igual.» con el tally andando. El paquete
+2.0.4 se instaló encima del 2.0.0: conservó la configuración y el permiso del micrófono.
+**Por comprobar en el próximo armado:** al pasar la ventana por angosta, la barra de actividad (con «Registro») desaparecía para los
+lectores de pantalla y para las pruebas, aunque se viera. Ahora las rutas y la actividad son zonas propias. Con eso, ver también la
+cuenta del registro al limpiar.
+**Sin probar en Windows, aunque el código está:** una Osee de verdad con esta versión, y un apagado o cierre de sesión de verdad
+(se probó con el aviso simulado).
 
 ## Lo que falta, de más a menos importante para un show
 

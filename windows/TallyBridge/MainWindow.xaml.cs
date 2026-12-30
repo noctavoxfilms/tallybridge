@@ -4,6 +4,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
@@ -38,6 +39,7 @@ public sealed partial class MainWindow : Window
     private readonly Button _botonEvento = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _botonAjustes = new() { VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(9, 7, 9, 7) };
     private readonly StackPanel _lineas = new() { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Grid _actividad = new();
     private readonly Button _botonRegistro = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Padding = new Thickness(10, 3, 10, 4) };
     private string _firmaEvento = "\u0000";
     private string _firmaActividad = "\u0000";
@@ -215,19 +217,20 @@ public sealed partial class MainWindow : Window
         barra.Children.Add(_botonAjustes);
         Raiz.Children.Add(barra);
 
+        // Una zona propia para los lectores de pantalla (y otra, la actividad): sin eso, al rearmar las rutas para la
+        // ventana angosta, Windows perdía todo lo que viene después y «Registro» dejaba de existir para ellos.
+        AutomationProperties.SetLandmarkType(_rutas, AutomationLandmarkType.Main);
         Grid.SetRow(_rutas, 1);
         Raiz.Children.Add(_rutas);
         ArmarRutas();
 
         // Actividad: las últimas líneas del registro y el botón del registro completo.
-        var actividad = new Grid
-        {
-            Height = 38,
-            Background = TB.P(TB.Barra),
-            BorderBrush = TB.P(TB.S2),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(20, 0, 14, 0),
-        };
+        var actividad = _actividad;
+        actividad.Height = 38;
+        actividad.Background = TB.P(TB.Barra);
+        actividad.BorderBrush = TB.P(TB.S2);
+        actividad.BorderThickness = new Thickness(0, 1, 0, 0);
+        actividad.Padding = new Thickness(20, 0, 14, 0);
         actividad.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         actividad.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         actividad.Children.Add(_lineas);
@@ -504,6 +507,7 @@ public sealed partial class MainWindow : Window
         _vistaIfb.Rearmar();
         ToolTipService.SetToolTip(_botonAjustes, L.T("ui.settings"));
         AutomationProperties.SetName(_botonAjustes, L.T("ui.settings"));
+        AutomationProperties.SetName(_actividad, L.T("ui.activityLog"));
         ActualizarEvento();
         ActualizarActividad();
         ActualizarBandeja();

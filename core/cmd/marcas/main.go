@@ -3,6 +3,8 @@
 //
 //	marcas -marca vmix [-cada 3s]
 //
+// «Iniciar IFB» recibe siempre la respuesta de un plan sin IFB: sirve para ver ese aviso con el tally andando.
+//
 // Va de a una: Roland y TriCaster usan los dos el puerto 80.
 package main
 
@@ -32,6 +34,13 @@ func main() {
 	pass := flag.String("clave", "", "OBS: la contraseña que pide")
 	flag.Parse()
 
+	// El IFB, como lo contesta TallyComm a un evento cuyo plan no lo incluye.
+	http.HandleFunc("/api/ifb/bridge-token", func(w http.ResponseWriter, r *http.Request) {
+		log.Print("TallyComm recibió: pedido del IFB (plan sin IFB)")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		fmt.Fprint(w, `{"error":"IFB y retorno de programa no están incluidos en el plan de este evento.","reason":"PLAN_NO_IFB","plan":"free"}`)
+	})
 	http.HandleFunc("/api/tally", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		log.Printf("TallyComm recibió: %s", b)
