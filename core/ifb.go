@@ -77,6 +77,8 @@ func ifbErrorFor(status int, body []byte) IFBError {
 		return ifbFail("ifbErrUnauthorized", status, d.Error, nil)
 	case status == 402 && d.Reason == "MONTHLY_QUOTA_EXCEEDED":
 		return ifbFail("ifbErrQuota", status, d.Error, map[string]any{"cap": d.Cap})
+	case status == 402 && d.Reason == "PLAN_NO_IFB":
+		return ifbFail("ifbErrPlan", status, d.Error, nil)
 	case status == 402:
 		return ifbFail("ifbErrExpired", status, d.Error, nil)
 	case status == 403 && d.Error == "EVENT_NOT_STARTED":

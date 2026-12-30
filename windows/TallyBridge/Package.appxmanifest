@@ -10,7 +10,7 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap17 desktop2 rescap">
 
-  <Identity Name="Noctavox.TallyBridge" Publisher="CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E" Version="2.0.0.0" />
+  <Identity Name="Noctavox.TallyBridge" Publisher="CN=10E7CB1D-CABC-47A5-AC6E-46AEDF40924E" Version="2.0.4.0" />
 
   <Properties>
     <DisplayName>TallyBridge</DisplayName>

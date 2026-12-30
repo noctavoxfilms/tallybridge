@@ -117,6 +117,7 @@ func TestIFBErrorsByCode(t *testing.T) {
 		{401, `{"error":"Unauthorized — revisa la API Key del evento"}`, "ifbErrUnauthorized"},
 		{402, `{"error":"La cuenta dueña de este evento está expirada.","reason":"ACCOUNT_EXPIRED"}`, "ifbErrExpired"},
 		{402, `{"error":"Cuota mensual alcanzada (1000 min).","reason":"MONTHLY_QUOTA_EXCEEDED","cap":1000}`, "ifbErrQuota"},
+		{402, `{"error":"IFB y retorno de programa no están incluidos en el plan de este evento.","reason":"PLAN_NO_IFB","plan":"free"}`, "ifbErrPlan"},
 		{403, `{"error":"EVENT_NOT_STARTED","message":"El evento no está activo"}`, "ifbErrNotStarted"},
 		{429, `{"error":"Too many requests"}`, "ifbErrRateLimited"},
 		{500, `{"error":"IFB bridge token error"}`, "ifbErrServer"},
