@@ -295,14 +295,14 @@ func TestRolandConnectRefused(t *testing.T) {
 	sw.Close()
 	e := newTestEngine(t, tc.URL)
 	err := e.Connect(rolandConfig(e, sw, 8))
-	if err == nil || !strings.HasPrefix(err.Error(), "Roland: ") || !strings.Contains(err.Error(), "refused") {
+	if err == nil || !strings.HasPrefix(err.Error(), "Roland: ") || !strings.Contains(err.Error(), "rechazó la conexión") {
 		t.Fatalf("error: %v", err)
 	}
 	if st := e.Status(); st["error"] != err.Error() || st["connected"] != false {
 		t.Fatalf("estado: %v %v", st["error"], st["connected"])
 	}
 	r := e.Probe("roland", "127.0.0.1", sw.Port, nil)
-	if r.OK || strings.HasPrefix(r.Error, "Roland") || !strings.Contains(r.Error, "refused") {
+	if r.OK || strings.HasPrefix(r.Error, "Roland") || !strings.Contains(r.Error, "rechazó la conexión") {
 		t.Fatalf("prueba: %+v", r)
 	}
 }

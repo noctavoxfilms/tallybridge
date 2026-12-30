@@ -192,7 +192,7 @@ func TestOseeConnectRefused(t *testing.T) {
 	c := e.testConfig()
 	c.Switcher, c.OseeHost = "osee", "127.0.0.1"
 	err := e.Connect(c)
-	if err == nil || !strings.Contains(err.Error(), "refused") {
+	if err == nil || !strings.Contains(err.Error(), "rechazó la conexión") {
 		t.Fatalf("error: %v", err)
 	}
 	if e.IsConnected() {

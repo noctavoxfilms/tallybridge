@@ -134,6 +134,12 @@ public sealed class Puente
 
     private void Avisar() => Cambio?.Invoke();
 
+    public void LimpiarRegistro()
+    {
+        Registro.Clear();
+        Avisar(); // el botón «Registro (n)» muestra la cuenta
+    }
+
     // MARK: Arranque
 
     private string _versionApp = "";
@@ -695,6 +701,7 @@ public sealed class Puente
         {
             "timeout", "tiempo", "ehostdown", "ehostunreach", "enetunreach", "econnrefused", "etimedout", "no respondi",
             "refused", "no route", "host is down", "unreachable", "actively refused", "failed to respond", "wsaetimedout",
+            "rechazó la conexión", "no contestó", "no se llega a",
         }.Any(l.Contains);
     }
 }

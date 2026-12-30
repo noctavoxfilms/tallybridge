@@ -1,19 +1,20 @@
 # Probar la 2.0 en la laptop Windows
 
-Laptop de pruebas de Javier: Windows 11 Pro 25H2, `192.168.0.170`, usuario `javie`, con el Control inteligente de
+Laptop de pruebas de Javier: Windows 11 Pro 25H2, `javi.local` (la dirección cambia según el Wi-Fi: `donde.sh` la
+encuentra y los guiones la usan), usuario `javie`, con el Control inteligente de
 aplicaciones **apagado** para desarrollar (18 dic 2026; se vuelve a encender en Seguridad de Windows para probar la
 versión de la Store). Se entra por SSH con la llave `~/.ssh/id_ed25519_windows_pruebas` (solo desde la red de la casa).
 El servicio `sshd` arranca solo con la laptop (desde el 22 dic 2026). Si no contesta: `Start-Service sshd` en una
 terminal de administrador. **No desinstalar OpenSSH.Server**: reinstalarlo tarda más de 15 minutos.
 
 1. Bajar el artefacto del último armado: `gh run download <id> -n TallyBridge-Windows-x64-prueba -D <carpeta>/app`,
-   comprimirlo como `app20.zip` y copiarlo: `scp … app20.zip javie@192.168.0.170:Downloads/TallyBridge-pruebas/app20.zip`.
+   comprimirlo como `app20.zip` y copiarlo: `scp … app20.zip javie@javi.local:Downloads/TallyBridge-pruebas/app20.zip`.
 2. `./correr.sh abrir.ps1 MOTW=0`: lo descomprime en `Downloads\TallyBridge-pruebas\app20`, lo abre en la sesión de
    Javier (una tarea programada «Interactive») y muestra los procesos, el registro de la app
    (`%LOCALAPPDATA%\TallyBridge\prueba-windows.txt`), los bloqueos de Windows (CodeIntegrity 3077/3033) y los errores
    del visor de eventos. `MOTW=1` marca cada archivo como bajado de internet, como el Explorador al descomprimir.
 3. `./correr.sh captura.ps1`: captura **solo la ventana** de TallyBridge (PrintWindow) en `%TEMP%\tb-ventana.png`;
-   traerla con `scp 'javie@192.168.0.170:AppData/Local/Temp/tb-ventana.png' .`. Con `CUAL=menu` captura la ventana más
+   traerla con `scp 'javie@javi.local:AppData/Local/Temp/tb-ventana.png' .`. Con `CUAL=menu` captura la ventana más
    chica de la app (un diálogo abierto) copiando la pantalla.
 4. `./correr.sh motor.ps1`: corre el motor solo (`status`) y dice si Windows lo bloqueó y en qué estado está el
    Control inteligente.
@@ -45,6 +46,19 @@ estudio. Las capturas de la Store (`TIENDA=`) siguen con su tamaño fijo.
 **Entradas de audio de mentira:** con `TALLYBRIDGE_IFB_ENTRADAS=<archivo>`, `tallybridge-ifb.exe` lee de ahí sus entradas
 (`id|nombre|canales|bus|micrófono 0/1|nivel en dBFS`, o `denied` / `failed`) y les pone un tono. Se puede cambiar el archivo
 con la app abierta: quitar la línea es desenchufarla.
+
+## Todas las marcas sin tener los equipos (29 dic 2026)
+
+`core/cmd/marcas` hace de equipo de cada marca en su puerto de fábrica (y de TallyComm en `127.0.0.1:4788`). Se compila en
+la Mac con `GOOS=windows GOARCH=amd64 go build -trimpath -o marcas.exe ./cmd/marcas`, se copia a `Downloads\TallyBridge-pruebas`
+y la app se abre con una configuración aparte que apunte a ese TallyComm. Los dos recorridos aprietan los botones de la
+ventana y dejan una foto por paso:
+
+- `./sesion.sh marcas.ps1 'MARCAS=obs=OBS Studio,atem=Blackmagic ATEM'`: elige la marca, conecta, comprueba una sola cámara
+  al aire y una en previa, y que al desconectar se apaguen. De a dos marcas (unos 25 s): `sesion.sh` corta a los 30 s.
+- `./sesion.sh fallas.ps1 PARTE=1` y `PARTE=2`: dirección equivocada, OBS con contraseña, el equipo que se cae y vuelve,
+  limpiar el registro y la búsqueda sin resultados.
+- «Buscar» de verdad: `core/cmd/simular -osee 0.0.0.0:19010` en la Mac hace de Osee en la red.
 
 ## Conversiones de tipo con Native AOT
 

@@ -104,12 +104,12 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ID | Windows | Dónde | Nota |
 |---|---|---|---|
 | UI-01 | Probada | VT; VI; MW | Una sola ventana que pasa sola de configurar a operar, con la columna IFB TALENT a la derecha. |
-| UI-02 | Hecha | MW | TALLY blanco y BRIDGE rojo, con la versión al lado. |
-| UI-03 | Probada a medias | BA:47-64; VT:201-212 | Probado el color del ícono de la bandeja. Sin probar: el texto de estado del encabezado TALLY. |
+| UI-02 | Probada | MW | TALLY blanco y BRIDGE rojo, con la versión al lado. |
+| UI-03 | Probada | BA:47-64; VT:201-212 | Probado el color del ícono de la bandeja. El texto de estado del encabezado, visto en las 8 marcas (29 dic 2026). |
 | UI-04 | Hecha | VT:201-212, 371-379 | Estado como texto (Conectada, Reconectando…, Sin respuesta, Sin switcher, Conectando…). |
 | UI-05 | Probada | VE:445-454 | Idioma en Ajustes (Windows no tiene barra de menús). |
 | UI-06 | Probada | TE:21-76 | Paleta 2.0, Barlow Condensed y Share Tech Mono. |
-| UI-07 | Probada a medias | VT; VI | Configurar: última sesión, marcas e IFB, probados. La búsqueda desde la ventana, sin probar. |
+| UI-07 | Probada | VT; VI | Configurar: última sesión, marcas e IFB, probados. La búsqueda, desde la ventana (29 dic 2026). |
 | UI-08 | Probada | VT; VI | Encabezados TALLY e IFB TALENT, cada uno con su estado. |
 | UI-09 | Probada | VT; VI | Encabezado, tira y entradas con la Osee; la columna del IFB al aire con el evento automático. |
 | UI-10 | Probada | PU:159-189 | Aplica cada `status` del motor. |
@@ -119,21 +119,21 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | UI-14 | No aplica | MW | La da el sistema; la marca sirve para arrastrar la ventana. |
 | UI-15 | Hecha | MW; VE:31 | Ctrl+E, Ctrl+Mayús+L y Enter activa el botón principal. Alt+F4 solo oculta. |
 | UI-16 | Probada | VE; VI | Diálogos del evento, la marca, el registro y la guía del audio. |
-| SWU-01 | Hecha | VE:300-306 | Conectar se habilita con la dirección, sin PROBAR. |
-| SWU-02 | Hecha | VT:411-414 | «¿No aparece? Elige la marca». |
-| SWU-03 | Hecha | VT:531-576; PU:55-64 | Grilla 4 × 2 con logo, nombre y modelos, sin nada elegido. |
-| SWU-04 | Hecha | VE:159-163 | Abre la hoja de la marca y borra la prueba anterior. |
+| SWU-01 | Probada | VE:300-306 | Conectar se habilita con la dirección, sin PROBAR. |
+| SWU-02 | Probada | VT:411-414 | «¿No aparece? Elige la marca». |
+| SWU-03 | Probada | VT:531-576; PU:55-64 | Grilla 4 × 2 con logo, nombre y modelos, sin nada elegido. |
+| SWU-04 | Probada | VE:159-163 | Abre la hoja de la marca y borra la prueba anterior. |
 | SWU-05 | No aplica | — | La descartó la revisión 2.0. |
 | SWU-06 | Probada | VE:166-195 | Hoja con logo, guía numerada, negritas y mono (Osee). |
 | SWU-07 | Hecha | PU:40-69; VE:176-287 | OBS: 6 pasos, host y puerto, contraseña solo en memoria. |
-| SWU-08 | Hecha | PU:40-69; VE:176-251 | ATEM. |
-| SWU-09 | Hecha | PU:40-69; VE:176-262 | vMix. |
-| SWU-10 | Hecha | PU:39-69; VE:176-262 | RGBlink. |
+| SWU-08 | Probada | PU:40-69; VE:176-251 | ATEM. Con el equipo de mentira (`marcas`). |
+| SWU-09 | Probada | PU:40-69; VE:176-262 | vMix. Con el equipo de mentira (`marcas`). |
+| SWU-10 | Probada | PU:39-69; VE:176-262 | RGBlink. Con el equipo de mentira (`marcas`). |
 | SWU-11 | Probada | VE:159-360 | Osee: guía, Probar y Conectar. |
-| SWU-12 | Hecha | PU:46-52, 66-69; VE:264-276 | Roland, con la cantidad de entradas. |
-| SWU-13 | Hecha | PU:40-52, 66-69 | TriCaster. |
-| SWU-14 | Hecha | PU:46-52, 66-69 | AVMatrix. |
-| SWU-15 | Hecha | VE:217-229 | La IP guardada o la de fábrica, escrita como valor. |
+| SWU-12 | Probada | PU:46-52, 66-69; VE:264-276 | Roland, con la cantidad de entradas. Con el equipo de mentira (`marcas`). |
+| SWU-13 | Probada | PU:40-52, 66-69 | TriCaster. Con el equipo de mentira (`marcas`). |
+| SWU-14 | Probada | PU:46-52, 66-69 | AVMatrix. Con el equipo de mentira (`marcas`). |
+| SWU-15 | Probada | VE:217-229 | La IP guardada o la de fábrica, escrita como valor. |
 | SWU-16 | Hecha | VE:229-250 | Las direcciones que conectaron bien. |
 | SWU-17 | Probada | VE:300-339; PU:384-413 | Exige dirección; «Probando…». |
 | SWU-18 | Probada | VE:300-326 | «GoStream_90743D responde: 11 fuentes». |
@@ -145,12 +145,12 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | SWU-24 | Hecha | VE:217-287 | La hoja conserva lo escrito mientras está abierta. |
 | SWU-25 | Hecha | VE:346-357 | Si falla, la hoja queda abierta con el error. |
 | MAPU-01 | Probada | VT:161-245 | Tira de 8: CAM 2 al aire y CAM 4 en preview. |
-| MAPU-02 | Hecha | VT:147, 155; PU:69 | «Escenas de OBS» o «Entradas», con su ayuda. |
-| MAPU-03 | Hecha | VT:281-309 | Dos columnas, una bajo 960 px. |
-| MAPU-04 | Hecha | VT:255-264, 319-357 | Número, nombre recortado y luz PGM/PVW; la fila se tiñe. |
-| MAPU-05 | Hecha | VT:340-348; PU:360-363 | «Ninguna» y CAM 1 a 8. Cambiar el mapeo no se probó en Windows. |
+| MAPU-02 | Probada | VT:147, 155; PU:69 | «Escenas de OBS» o «Entradas», con su ayuda. |
+| MAPU-03 | Probada | VT:281-309 | Dos columnas, una bajo 960 px. |
+| MAPU-04 | Probada | VT:255-264, 319-357 | Número, nombre recortado y luz PGM/PVW; la fila se tiñe. |
+| MAPU-05 | Probada | VT:340-348; PU:360-363 | «Ninguna» y CAM 1 a 8. Cambiado con vMix: la entrada 2 a CAM 5; el tally siguió al cambio. |
 | MAPU-06 | Hecha | PU:191-203; VT:288 | Fuentes del evento `scenes`; «Esperando las entradas…». |
-| MAPU-07 | Hecha | VT:148-153; PU:365-382 | Solo OBS. El botón sale aunque no haya escenas (la Mac lo oculta). |
+| MAPU-07 | Probada | VT:148-153; PU:365-382 | Solo OBS. El botón sale aunque no haya escenas (la Mac lo oculta). «Detectar por nombre» asignó Cam 1 a 3. |
 | MAPU-08 | Hecha (motor) | core/osee.go | Auto-mapeo del motor al conectar. |
 | TCU-01 | Probada | VE:79-107 | Sala en mono y clave oculta (se ve mientras se aprieta el ojo). |
 | TCU-02 | Hecha | VE:109-121 | «Ajustes avanzados» con el servidor. |
@@ -201,10 +201,10 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-13 | Probada | MW; MO; BA; core/cmd/motor | Salir con CAM 2 y 4 al aire: «cam2+4 CLEAR → OK». Con el aviso de apagado simulado (WM_ENDSESSION), lo mismo. Sin probar un apagado de verdad. |
 | ELE-14 | Hecha | Package.appxmanifest | Las da la Store; el paquete pide no actualizarse con la app abierta. |
 | ELE-15 | Hecha | MW; VE | «Salir» en la bandeja y en Ajustes; «Acerca de» en Ajustes. |
-| DSC-01 | Hecha | VT:418-478; PU:415-455 | Buscar, Buscando… y Buscar de nuevo. No se probó desde la ventana. |
+| DSC-01 | Probada | VT:418-478; PU:415-455 | Buscar, Buscando… y Buscar de nuevo. Encontró una Osee simulada en la red en 7,7 s. |
 | DSC-02 | Hecha | VT:480-521 | Etiquetas «esta computadora», «contraseña» y «otra red». |
 | DSC-03 | Hecha | VT:452-475 | Sin resultados, general o de una marca. |
-| DSC-04 | Hecha | VT:525-529 | Conecta directo; abre la hoja si pide contraseña o entradas. |
+| DSC-04 | Probada | VT:525-529 | Conecta directo; abre la hoja si pide contraseña o entradas. Conectó directo desde el resultado. |
 | DSC-05 | Hecha (motor) | core/discover.go | Redes privadas, a lo sumo /24. |
 | DSC-06 | Hecha (motor) | core/discover.go | TCP: 30 equipos a la vez. |
 | DSC-07 | Hecha (motor) | core/discover.go | Osee. La prueba mínima del motor en Windows la encontró en 7,2 s. |

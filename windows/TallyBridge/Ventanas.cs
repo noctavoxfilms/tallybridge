@@ -395,7 +395,7 @@ public sealed class Ventanas
         d.SecondaryButtonClick += (_, args) =>
         {
             args.Cancel = true;
-            _p.Registro.Clear();
+            _p.LimpiarRegistro();
             lista.Items.Clear();
             ultima = null;
         };

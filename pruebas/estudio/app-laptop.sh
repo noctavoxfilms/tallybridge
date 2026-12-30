@@ -19,7 +19,7 @@ PS
   angosta) print -r -- "Tamano 700 740; Start-Sleep -Milliseconds 900; Foto '$foto'; Textos; Tamano 1200 748; Start-Sleep -Milliseconds 500; return" > $t ;;
   oculta) cat > $t <<'PS'
 $e = "$env:TEMP\tb-entradas.txt"; Toca 'Close'; Start-Sleep -Milliseconds 600
-[IO.File]::WriteAllText($e, (([IO.File]::ReadAllText($e) -split "`n" | Where-Object { $_ -notlike 'usb-1*' }) -join "`n")); Aviso 'IFB TALENT' 6
+[IO.File]::WriteAllText($e, (([IO.File]::ReadAllText($e) -split "`n" | Where-Object { $_ -notlike 'usb-1*' }) -join "`n")); Aviso 'IFB*' 6
 Copy-Item "$env:TEMP\tb-entradas-todas.txt" $e -Force; $q = Get-AppxPackage Noctavox.TallyBridge.Prueba; if ([Environment]::GetEnvironmentVariable('TALLYBRIDGE_IFB_ENTRADAS', 'User')) { Start-Process explorer.exe "shell:AppsFolder\$($q.PackageFamilyName)!App" } else { Start-Process "$base\app20\TallyBridge.exe" }; Start-Sleep -Milliseconds 1500
 PS
   ;;

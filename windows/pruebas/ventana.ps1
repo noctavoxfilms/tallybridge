@@ -92,7 +92,7 @@ function Aviso($titulo, $segundos) {
   while ($t.Elapsed.TotalSeconds -lt $segundos) {
     foreach ($v in $A::RootElement.FindAll('Children', $c)) {
       $x = @($v.FindAll('Descendants', $si) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
-      if ($x -contains $titulo) { 'aviso: ' + ($x -join ' / '); return }
+      if ($x | Where-Object { $_ -like $titulo }) { 'aviso: ' + ($x -join ' / '); return }
     }
     Start-Sleep -Milliseconds 200
   }

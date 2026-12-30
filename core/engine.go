@@ -843,7 +843,9 @@ func (e *Engine) Probe(sw, host string, port int, password *string) ProbeResult 
 		e.mu.Unlock()
 		return ProbeResult{Error: "Hay una conexión en curso"}
 	}
-	if e.discovering { // una prueba de AVMatrix choca con la búsqueda en el puerto 19522
+	// Solo una prueba de AVMatrix choca con la búsqueda (puerto 19522). Las demás no esperan: tras una prueba fallida la
+	// app busca sola unos segundos, y el que corrige la dirección vuelve a probar enseguida.
+	if e.discovering && sw == "avmatrix" {
 		e.mu.Unlock()
 		return ProbeResult{Error: "Búsqueda en curso"}
 	}

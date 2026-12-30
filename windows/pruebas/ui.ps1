@@ -128,7 +128,9 @@ public static class C {
       $bi = New-Object Drawing.Bitmap ([int]$ri.Width), ([int]$ri.Height)
       $gi = [Drawing.Graphics]::FromImage($bi); $gi.CopyFromScreen([int]$ri.X, [int]$ri.Y, 0, 0, $bi.Size); $gi.Dispose()
       $bi.Save("$env:TEMP\tb-icono.png"); $bi.Dispose()
-      Clic $e; $out += 'clic en la barra: ' + $e.Current.Name.Replace("`n", ' / ')
+      # El nombre, antes del clic: al apretar, el panel de íconos ocultos se cierra y el ícono ya no tiene nombre.
+      $nombre = "$($e.Current.Name)".Replace("`n", ' / ')
+      Clic $e; $out += 'clic en la barra: ' + $nombre
       # Foto del menú desde este mismo proceso: otro script le sacaría el foco y el menú se cerraría.
       Start-Sleep -Milliseconds 1200
       # Un aviso de Windows que oscurece la pantalla (el Firewall, un reinicio pendiente) se come el clic: se pide por mensaje.

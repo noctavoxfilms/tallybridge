@@ -239,7 +239,7 @@ async function conApp(dir, tal, SALA, CLAVE) {
   await dir.tocar('#ec-pause-btn'); await hasta(() => dir.js('tcEvent.paused')); await espera(1500)
   await app('pausa', 'evento en pausa'); await dir.tocar('#ec-pause-btn'); revisar(await estado('receiving', 15000), 'al reanudar, vuelve a recibir')
 
-  await app('sin-entrada', 'PUBLICANDO', 'Desconectada a las', 'El Talent no recibe programa', 'Elegir otra entrada')
+  await app('sin-entrada', 'PUBLICANDO', 'Desconectada a las', 'El talento no recibe programa', 'Elegir otra entrada')
   const m = await tal.js(MEDIR(1000)); revisar(m && m.db < -80, 'sin la entrada, el Talent queda en silencio', dB(m))
   await app('sin-permiso', 'PUBLICANDO', 'no deja que TallyBridge use', 'Abrir Configuración')
   await app('con-entrada', 'PUBLICANDO'); await programa('la entrada vuelve y el programa también')

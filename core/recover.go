@@ -107,7 +107,7 @@ func (e *Engine) connectDriver(drv Driver, cfg Config, s *Sink) (err error) {
 			err = p
 		}
 	}()
-	return drv.Connect(context.Background(), cfg, s)
+	return sayNetErr(drv.Connect(context.Background(), cfg, s))
 }
 
 // closeDriver cierra un driver. Un driver que ya falló puede volver a fallar al cerrarse: se anota y

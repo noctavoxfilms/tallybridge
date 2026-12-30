@@ -414,10 +414,11 @@ final class Bridge {
     static func looksUnreachable(_ e: String) -> Bool {
         let l = e.lowercased()
         return ["timeout", "tiempo", "ehostdown", "ehostunreach", "enetunreach", "econnrefused", "etimedout",
-                "no respondi", "refused", "no route", "host is down", "unreachable"].contains { l.contains($0) }
+                "no respondi", "refused", "no route", "host is down", "unreachable",
+                "rechazó la conexión", "no contestó", "no se llega a"].contains { l.contains($0) }
     }
 
-    static func looksBlocked(_ e: String) -> Bool { e.lowercased().contains("ehostunreach") || e.contains("no route to host") }
+    static func looksBlocked(_ e: String) -> Bool { e.lowercased().contains("ehostunreach") || e.contains("no route to host") || e.contains("No se llega a ") }
 
     static let localNetworkSettings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")!
 }

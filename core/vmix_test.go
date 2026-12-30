@@ -220,7 +220,7 @@ func TestVmixConnectRefused(t *testing.T) {
 	c := e.testConfig()
 	c.Switcher, c.VmixHost, c.VmixPort = "vmix", "127.0.0.1", flexInt(sw.Port)
 	err := e.Connect(c)
-	if err == nil || !strings.Contains(err.Error(), "refused") {
+	if err == nil || !strings.Contains(err.Error(), "rechazó la conexión") {
 		t.Fatalf("error: %v", err)
 	}
 	if e.IsConnected() {

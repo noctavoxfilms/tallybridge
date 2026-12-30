@@ -367,7 +367,7 @@ func TestTricasterConnectRefused(t *testing.T) {
 	sw.Close()
 	e := newTestEngine(t, tc.URL)
 	err := e.Connect(tricasterConfig(e, sw, 8))
-	if err == nil || !strings.HasPrefix(err.Error(), "TriCaster: ") || !strings.Contains(err.Error(), "refused") {
+	if err == nil || !strings.HasPrefix(err.Error(), "TriCaster: ") || !strings.Contains(err.Error(), "rechazó la conexión") {
 		t.Fatalf("error: %v", err)
 	}
 	if e.IsConnected() {

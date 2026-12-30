@@ -29,6 +29,7 @@ func must(err error) {
 func main() {
 	brand := flag.String("marca", "obs", "obs, vmix, atem, tricaster, roland, rgblink o avmatrix")
 	every := flag.Duration("cada", 3*time.Second, "cada cuánto cambia la toma")
+	pass := flag.String("clave", "", "OBS: la contraseña que pide")
 	flag.Parse()
 
 	http.HandleFunc("/api/tally", func(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +46,7 @@ func main() {
 		sim.UsePort(4455)
 		o, err := sim.NewOBS()
 		must(err)
+		o.Password = *pass
 		cut = func(p, v int) { o.SetProgram(o.Scenes[p-1]); o.SetPreview(o.Scenes[v-1]) }
 	case "vmix":
 		sim.UsePort(8099)
