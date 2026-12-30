@@ -27,9 +27,9 @@ mapeo, OBS con contraseña, un equipo que se cae y vuelve, y un evento entero de
 La 2.0.4 armada en GitHub (corrida 52650380961), en la laptop: abre sin bloqueos, PREVIEW cabe en el ancho mínimo, y con un plan
 sin IFB sale «El plan de este evento no incluye IFB y retorno de programa. El tally sigue igual.» con el tally andando. El paquete
 2.0.4 se instaló encima del 2.0.0: conservó la configuración y el permiso del micrófono.
-**Por comprobar en el próximo armado:** al pasar la ventana por angosta, la barra de actividad (con «Registro») desaparecía para los
-lectores de pantalla y para las pruebas, aunque se viera. Ahora las rutas y la actividad son zonas propias. Con eso, ver también la
-cuenta del registro al limpiar.
+Corrida 52655119977 (commit 7444938), en la laptop: la barra de actividad, con «Registro», desaparecía para los lectores de
+pantalla y para las pruebas al pasar la ventana por angosta, aunque se viera. Ya no: cuatro idas y vueltas. Y al limpiar el registro
+la cuenta queda en «Registro (0)».
 **Sin probar en Windows, aunque el código está:** una Osee de verdad con esta versión, y un apagado o cierre de sesión de verdad
 (se probó con el aviso simulado).
 
