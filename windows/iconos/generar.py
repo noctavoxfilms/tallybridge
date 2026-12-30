@@ -16,7 +16,7 @@ base.save(SALIDA / "TallyBridge.ico", sizes=[(s, s) for s in (16, 20, 24, 32, 40
 
 ESTADOS = {
     "libre": (0x9A, 0x9A, 0x9A),      # sin switcher
-    "conectada": (0x30, 0xD0, 0x60),  # conectada, nada al aire
+    "conectada": (0xFF, 0xFF, 0xFF),  # conectada, nada al aire (el verde es solo de la previa)
     "aire": (0xFF, 0x3B, 0x3B),       # alguna cámara al aire
     "falla": (0xFF, 0x8C, 0x00),      # se cortó la switcher
 }

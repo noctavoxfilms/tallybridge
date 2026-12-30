@@ -233,7 +233,7 @@ internal sealed class MenuBandeja
             (Color fondo, Color letra) = aspecto switch
             {
                 Aspecto.Pgm => (TB.RedBg, TB.Red),
-                Aspecto.Pvw => (TB.YellowBg, TB.Yellow),
+                Aspecto.Pvw => (TB.PreviewBg, TB.Preview),
                 Aspecto.Libre => (TB.Celda, TB.Hex(0x9A9A9A)),
                 _ => (TB.Bg, TB.Hex(0x4A4A4A)),
             };
@@ -245,7 +245,7 @@ internal sealed class MenuBandeja
             AutomationProperties.SetName(celda, $"CAM {cam}: " + aspecto switch
             {
                 Aspecto.Pgm => L.T("ui.onAir"),
-                Aspecto.Pvw => "PREVIEW",
+                Aspecto.Pvw => L.T("ui.preview"),
                 Aspecto.Libre => L.T("ui.free"),
                 _ => L.T("ui.noInput"),
             });

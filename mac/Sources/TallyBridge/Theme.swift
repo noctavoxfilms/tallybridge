@@ -28,9 +28,11 @@ enum TB {
     static let txt3 = Color(hex: 0x888888)
     static let red = Color(hex: 0xFF3B3B)
     static let redBg = Color(hex: 0x2D0808)
+    // Cada color dice una sola cosa, igual que en TallyComm (Javier, 30 dic 2026): rojo al aire, verde previa, blanco lo que
+    // está bien o conectado, amarillo un aviso y naranja una falla.
+    static let preview = Color(hex: 0x00D94F)
+    static let previewBg = Color(hex: 0x002A11)
     static let yellow = Color(hex: 0xFFCC00)
-    static let yellowBg = Color(hex: 0x251E00)
-    static let green = Color(hex: 0x30D060)
     static let blue = Color(hex: 0x3090FF)
     static let blueText = Color(hex: 0x6FB2FF)
     static let orange = Color(hex: 0xFF8C00)

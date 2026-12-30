@@ -39,7 +39,7 @@ lleva «tally light» en lugar de «tally».
 **Descripción:**
 
 TallyBridge conecta tu switcher de video con TallyComm, el sistema de tally e intercomunicación para teléfonos. Cuando
-cambias de cámara, cada camarógrafo ve en su pantalla si está al aire (rojo) o en previo (amarillo).
+cambias de cámara, cada camarógrafo ve en su pantalla si está al aire (rojo) o en previa (verde).
 
 Conéctalo en un minuto: escribe la sala y la clave de tu evento, elige tu switcher y asigna cada entrada a una cámara. Si no
 sabes la dirección del switcher, TallyBridge lo busca en tu red.
@@ -73,7 +73,7 @@ TallyBridge no está afiliada a los fabricantes mencionados. Sus nombres y logos
 **Description:**
 
 TallyBridge connects your video switcher to TallyComm, the tally and intercom system for smartphones. When you switch cameras,
-each operator sees on their phone whether they are on air (red) or in preview (yellow).
+each operator sees on their phone whether they are on air (red) or in preview (green).
 
 Set it up in a minute: enter your event's room and key, pick your switcher and assign each input to a camera. If you don't know
 the switcher's address, TallyBridge finds it on your network.

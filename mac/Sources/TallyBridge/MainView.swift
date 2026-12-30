@@ -194,7 +194,7 @@ struct LogView: View {
 
     func color(_ type: String) -> Color {
         switch type {
-        case "success": TB.green
+        case "success": .white
         case "error": TB.red
         case "warn": TB.yellow
         default: TB.txt3

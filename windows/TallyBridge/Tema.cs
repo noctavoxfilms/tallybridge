@@ -27,9 +27,11 @@ public static class TB
     public static readonly Color Txt3 = Hex(0x888888);
     public static readonly Color Red = Hex(0xFF3B3B);
     public static readonly Color RedBg = Hex(0x2D0808);
+    // Cada color dice una sola cosa, igual que en TallyComm (Javier, 30 dic 2026): rojo al aire, verde previa, blanco lo que
+    // está bien o conectado, amarillo un aviso y naranja una falla.
+    public static readonly Color Preview = Hex(0x00D94F);
+    public static readonly Color PreviewBg = Hex(0x002A11);
     public static readonly Color Yellow = Hex(0xFFCC00);
-    public static readonly Color YellowBg = Hex(0x251E00);
-    public static readonly Color Green = Hex(0x30D060);
     public static readonly Color Blue = Hex(0x3090FF);
     /// El azul para letras: el de las luces no se lee bien sobre negro.
     public static readonly Color BlueText = Hex(0x6FB2FF);

@@ -26,7 +26,7 @@ foreach ($par in '__MARCAS__'.Split(',')) {
   Start-Sleep -Milliseconds 5500
   Foto "tb-marca-$marca.png" | Out-Null
   $g = @(Todos | Where-Object { $_.Current.Name -match '^CAM \d: ' } | ForEach-Object { $_.Current.Name })
-  $r += 'al aire: ' + @($g | Where-Object { $_ -match 'AL AIRE' }).Count + ', en previa: ' + @($g | Where-Object { $_ -match 'PREVIEW' }).Count
+  $r += 'al aire: ' + @($g | Where-Object { $_ -match 'AL AIRE' }).Count + ', en previa: ' + @($g | Where-Object { $_ -match 'PREVIA|PREVIEW' }).Count
   Toca 'Desconectar' | Out-Null
   if (-not (Hasta { Hay 'Buscar' } 6)) { $r += 'NO VOLVIÓ A LA PANTALLA SIN SWITCHER' }
   Start-Sleep -Milliseconds 900

@@ -315,10 +315,10 @@ public sealed class Ventanas
                 if (pr.Ok)
                 {
                     var quien = pr.Equipo ?? m.Nombre;
-                    resultado.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Foreground = TB.P(TB.Green) });
+                    resultado.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Foreground = TB.P(Colors.White) });
                     resultado.Children.Add(TB.Texto(pr.Fuentes > 0
                         ? L.T("ui.probeOkSources", ("name", quien), ("n", pr.Fuentes))
-                        : L.T("ui.probeOk", ("name", quien)), 14, TB.Green, FontWeights.SemiBold));
+                        : L.T("ui.probeOk", ("name", quien)), 14, Colors.White, FontWeights.SemiBold));
                 }
                 else if (!pr.RedLocal)
                 {
@@ -415,7 +415,7 @@ public sealed class Ventanas
         g.Children.Add(TB.Texto(TB.Hora(l.Fecha), 13, TB.Txt2));
         var (glifo, color) = l.Tipo switch
         {
-            "success" => ("\uE73E", TB.Green),
+            "success" => ("\uE73E", Colors.White),
             "error" => ("\uE711", TB.Red),
             "warn" => ("\uE7BA", TB.Yellow),
             _ => ("\uE946", TB.Txt3),

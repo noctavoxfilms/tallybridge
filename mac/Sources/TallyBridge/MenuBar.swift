@@ -14,7 +14,7 @@ struct MenuBarLabel: View {
     var color: NSColor {
         if bridge.operating && !bridge.connected { return NSColor(TB.orange) }
         if bridge.connected && !bridge.pgmCams.isEmpty { return NSColor(TB.red) }
-        if bridge.connected { return NSColor(TB.green) }
+        if bridge.connected { return .labelColor }
         return .secondaryLabelColor
     }
 
@@ -64,7 +64,7 @@ struct MenuBarView: View {
                 let look = bridge.connected ? bridge.look(cam) : .none
                 let (bg, fg): (Color, Color) = switch look {
                 case .pgm: (TB.redBg, TB.red)
-                case .pvw: (TB.yellowBg, TB.yellow)
+                case .pvw: (TB.previewBg, TB.preview)
                 case .free: (Color(hex: 0x161616), Color(hex: 0x9A9A9A))
                 case .none: (TB.bg, Color(hex: 0x4A4A4A))
                 }

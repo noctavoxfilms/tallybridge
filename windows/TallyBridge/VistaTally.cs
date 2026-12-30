@@ -233,7 +233,7 @@ public sealed class VistaTally
         if (_p.Conectada)
         {
             _estadoEquipo.Text = L.T("ui.connectedShort");
-            _estadoEquipo.Foreground = TB.P(TB.Green);
+            _estadoEquipo.Foreground = TB.P(Colors.White);
             _estadoEquipo.FontWeight = FontWeights.Normal;
         }
         else
@@ -256,7 +256,7 @@ public sealed class VistaTally
             var (fondo, num) = aspecto switch
             {
                 Aspecto.Pgm => (TB.RedBg, TB.Red),
-                Aspecto.Pvw => (TB.YellowBg, TB.Yellow),
+                Aspecto.Pvw => (TB.PreviewBg, TB.Preview),
                 Aspecto.Libre => (TB.Celda, TB.Hex(0x9A9A9A)),
                 _ => (TB.Bg, TB.Hex(0x4A4A4A)),
             };
@@ -269,7 +269,7 @@ public sealed class VistaTally
                 estado.Child = aspecto switch
                 {
                     Aspecto.Pgm => TB.Luz(L.T("ui.onAir"), TB.Red, Colors.White, 13, Compacta ? 5 : 9),
-                    Aspecto.Pvw => TB.Luz("PREVIEW", TB.Yellow, TB.Hex(0x111111), 13, Compacta ? 5 : 9),
+                    Aspecto.Pvw => TB.Luz(L.T("ui.preview"), TB.Preview, TB.Hex(0x111111), 13, Compacta ? 5 : 9),
                     Aspecto.Libre => Centrado(TB.TextoTitulo(L.T("ui.free"), 13, TB.Peso.Bold, TB.Txt3, 0.8)),
                     _ => Centrado(TB.TextoTitulo(L.T("ui.noInput"), 12, TB.Peso.Bold, TB.Txt3, 0.5)),
                 };
@@ -290,18 +290,18 @@ public sealed class VistaTally
         {
             var pgm = _p.EscenasPgm.Contains(escena.Clave);
             var pvw = !pgm && _p.EscenasPvw.Contains(escena.Clave);
-            fila.Background = pgm ? TB.P(TB.RedBg) : pvw ? TB.P(TB.YellowBg) : null;
+            fila.Background = pgm ? TB.P(TB.RedBg) : pvw ? TB.P(TB.PreviewBg) : null;
             var marca = pgm ? "pgm" : pvw ? "pvw" : "";
             if (luz.Tag as string == marca) continue;
             luz.Tag = marca;
-            luz.Child = pgm ? TB.Luz("PGM", TB.Red, Colors.White, 11) : pvw ? TB.Luz("PVW", TB.Yellow, TB.Hex(0x111111), 11) : null;
+            luz.Child = pgm ? TB.Luz("PGM", TB.Red, Colors.White, 11) : pvw ? TB.Luz("PVW", TB.Preview, TB.Hex(0x111111), 11) : null;
         }
     }
 
     private static string EstadoLeido(Aspecto a) => a switch
     {
         Aspecto.Pgm => L.T("ui.onAir"),
-        Aspecto.Pvw => "PREVIEW",
+        Aspecto.Pvw => L.T("ui.preview"),
         Aspecto.Libre => L.T("ui.free"),
         _ => L.T("ui.noInput"),
     };

@@ -35,7 +35,7 @@ else {
   [void](Hasta { Hay 'Desconectar' } 8); Start-Sleep 2; Fuera
   $t0 = Get-Date; [void](Hasta { Hay '*no responde desde*' } 15); 'se cae: {0} ({1:N1} s)' -f (Dice '*no responde desde*'), ((Get-Date) - $t0).TotalSeconds
   Foto 'tb-falla-caida.png' | Out-Null
-  $g = @(Todos | Where-Object { $_.Current.Name -match '^CAM \d: (AL AIRE|PREVIEW)' }).Count; "cámaras encendidas con el equipo caído: $g"
+  $g = @(Todos | Where-Object { $_.Current.Name -match '^CAM \d: (AL AIRE|PREVIA|PREVIEW)' }).Count; "cámaras encendidas con el equipo caído: $g"
   Equipo vmix; $t0 = Get-Date; $v = Hasta { (Hay 'Conectada') -and -not (Hay '*no responde desde*') } 20; 'vuelve solo: {0} ({1:N1} s)' -f $v, ((Get-Date) - $t0).TotalSeconds
   Toca 'Desconectar' | Out-Null; Start-Sleep 1; Fuera
   Toca 'Registro*' | Out-Null; Start-Sleep -Milliseconds 700; $n = Dice 'Registro (*'; Toca 'Limpiar' | Out-Null; Start-Sleep -Milliseconds 500; "limpiar: $n → " + (Dice 'Registro (*'); Toca 'Cerrar' | Out-Null

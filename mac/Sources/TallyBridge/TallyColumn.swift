@@ -77,7 +77,7 @@ struct OperatingTally: View {
                 Text(bridge.deviceLabel).font(.system(size: 15, weight: .semibold))
                 HStack(spacing: 10) {
                     if bridge.connected {
-                        Text(t("ui.connectedShort")).foregroundStyle(TB.green)
+                        Text(t("ui.connectedShort")).foregroundStyle(.white)
                     } else if bridge.connecting {
                         Text(t("ui.reconnecting")).foregroundStyle(TB.orange).fontWeight(.semibold)
                     } else {
@@ -114,7 +114,7 @@ struct CameraStrip: View {
         let look = dim ? .free : bridge.look(cam)
         let (bg, num): (Color, Color) = switch look {
         case .pgm: (TB.redBg, TB.red)
-        case .pvw: (TB.yellowBg, TB.yellow)
+        case .pvw: (TB.previewBg, TB.preview)
         case .free: (Color(hex: 0x161616), Color(hex: 0x9A9A9A))
         case .none: (TB.bg, Color(hex: 0x4A4A4A))
         }
@@ -122,7 +122,7 @@ struct CameraStrip: View {
             Text("\(cam)").font(TB.title(compact ? 60 : 88)).foregroundStyle(num).minimumScaleFactor(0.5)
             switch look {
             case .pgm: Light(text: t("ui.onAir"), bg: TB.red, fg: .white, size: 13)
-            case .pvw: Light(text: "PREVIEW", bg: TB.yellow, fg: Color(hex: 0x111111), size: 13)
+            case .pvw: Light(text: t("ui.preview"), bg: TB.preview, fg: Color(hex: 0x111111), size: 13)
             case .free: Text(t("ui.free")).font(TB.title(13, .bold)).tracking(0.8).foregroundStyle(TB.txt3).frame(height: 25)
             case .none: Text(t("ui.noInput")).font(TB.title(12, .bold)).tracking(0.5).foregroundStyle(TB.txt3).frame(height: 25)
             }
@@ -183,7 +183,7 @@ struct InputsList: View {
             Text(s.name).font(.system(size: 15)).lineLimit(1).truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if inPgm { Light(text: "PGM", bg: TB.red, fg: .white, size: 11) }
-            if inPvw { Light(text: "PVW", bg: TB.yellow, fg: Color(hex: 0x111111), size: 11) }
+            if inPvw { Light(text: "PVW", bg: TB.preview, fg: Color(hex: 0x111111), size: 11) }
             Picker(t("ui.cameraFor", ["name": s.name]), selection: Binding(
                 get: { cam },
                 set: { bridge.setMapping(s.key, $0) })) {
@@ -195,7 +195,7 @@ struct InputsList: View {
             .frame(width: 118)
         }
         .frame(height: 44)
-        .background(inPgm ? TB.redBg : (inPvw ? TB.yellowBg : .clear))
+        .background(inPgm ? TB.redBg : (inPvw ? TB.previewBg : .clear))
         .overlay(alignment: .bottom) { Rectangle().fill(TB.s2).frame(height: 1) }
     }
 }
@@ -480,8 +480,8 @@ struct BrandSheet: View {
         if let p = bridge.probe {
             if p.ok {
                 HStack(spacing: 8) {
-                    Image(systemName: "checkmark").foregroundStyle(TB.green)
-                    Text(probeOK(p)).foregroundStyle(TB.green)
+                    Image(systemName: "checkmark").foregroundStyle(.white)
+                    Text(probeOK(p)).foregroundStyle(.white)
                 }
                 .font(.system(size: 14, weight: .semibold))
             } else if !p.localNetwork {
