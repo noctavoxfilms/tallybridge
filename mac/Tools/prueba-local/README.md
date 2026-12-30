@@ -13,6 +13,7 @@ Nada de esto toca la sala real, la Osee ni el servidor de producción.
 | `ventanas.swift` | `ventanas <pid>`: las ventanas en pantalla de un proceso (id, x, y, ancho, alto, capa). |
 | `ventana.swift`, `clic.swift` | Una ventana por id y un clic en coordenadas de pantalla. |
 | `pulsar.sh` | Aprieta un botón por su texto con la API de accesibilidad. |
+| `apretar.swift` | `apretar <pid> <texto>`: lo mismo, sin traer la app al frente (así se sacan las pantallas del tutorial). |
 | `lkadmin.py` | `lkadmin.py rooms` / `participants <sala>`: quién está en cada sala del LiveKit local (claves `devkey`/`secret` de `--dev`). |
 | `talent.sh` | `talent.sh <log> <segundos>`: un Talent de prueba que escucha el retorno e imprime nivel (dBFS) y frecuencia cada 100 ms. |
 | `director.sh` | `director.sh <log> <segundos>`: un Director que publica el Cue (500 Hz, 2 s sí y 2 s no). |

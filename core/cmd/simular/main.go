@@ -27,6 +27,7 @@ func main() {
 	where := flag.String("osee", "127.0.0.1:19010", "dónde escucha la Osee de mentira (0.0.0.0:19010 para que la vea otro equipo)")
 	name := flag.String("nombre", "GoStream_SIM", "cómo se llama la Osee de mentira")
 	inputs := flag.String("entradas", "CAM 1,CAM 2,CAM 3,CAM 4,IN5,IN6,IN7,IN8", "los nombres de sus ocho entradas")
+	first := flag.Int("desde", 0, "con qué toma empieza (0: la 1 al aire y la 2 en previa; 1: la 2 al aire y la 3 en previa)")
 	flag.Parse()
 
 	if *ifbKey != "" {
@@ -57,7 +58,7 @@ func main() {
 	log.Printf("Osee de mentira en %s; TallyComm de mentira en 127.0.0.1:4788", o.Addr)
 	cuts := [][2][]int{{{1}, {2}}, {{2}, {3}}, {{3}, {4001}}, {{4001}, {1}}, {{1, 4002}, {2}}}
 	start := time.Now()
-	for i := 0; ; i++ {
+	for i := *first; ; i++ {
 		c := cuts[i%len(cuts)]
 		o.SetTally(c[0], c[1])
 		log.Printf("Osee: PGM %v, PVW %v (clientes: %d)", c[0], c[1], o.Clients())
