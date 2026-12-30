@@ -15,16 +15,17 @@ ese archivo: la app de Windows hace lo mismo que la 2.0 de la Mac, salvo lo que 
 
 | Marca | Cantidad |
 |---|---|
-| Probada | 36 |
-| Probada a medias (una parte sin probar) | 2 |
-| Hecha (incluye lo que hace el motor) | 76 |
+| Probada | 61 |
+| Hecha (21 las hace el motor) | 53 |
 | Parcial | 2 |
 | Falta | 0 |
 | No aplica | 15 |
 | **Total** | **131** |
 
-**Sin probar en Windows, aunque el código está:** BUSCAR desde la ventana, cambiar el mapeo de una entrada, las otras
-7 marcas, la vista compacta con entradas, y un apagado o cierre de sesión de verdad (se probó con el aviso simulado).
+**Probado el 29 dic 2026:** las otras 7 marcas (con equipos de mentira: `core/cmd/marcas`), BUSCAR desde la ventana, cambiar el
+mapeo, OBS con contraseña, un equipo que se cae y vuelve, y un evento entero de 38 pasos con el talento en un Samsung.
+**Sin probar en Windows, aunque el código está:** lo que cambió ese día en la ventana (PREVIEW en el ancho mínimo y la cuenta del
+registro al limpiar), una Osee de verdad con esta versión, y un apagado o cierre de sesión de verdad (se probó con el aviso simulado).
 
 ## Lo que falta, de más a menos importante para un show
 
@@ -125,7 +126,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | SWU-04 | Probada | VE:159-163 | Abre la hoja de la marca y borra la prueba anterior. |
 | SWU-05 | No aplica | — | La descartó la revisión 2.0. |
 | SWU-06 | Probada | VE:166-195 | Hoja con logo, guía numerada, negritas y mono (Osee). |
-| SWU-07 | Hecha | PU:40-69; VE:176-287 | OBS: 6 pasos, host y puerto, contraseña solo en memoria. |
+| SWU-07 | Probada | PU:40-69; VE:176-287 | OBS: 6 pasos, host y puerto, contraseña solo en memoria. Probada el 29 dic 2026 con un OBS de mentira: sin contraseña, con otra y con la buena. |
 | SWU-08 | Probada | PU:40-69; VE:176-251 | ATEM. Con el equipo de mentira (`marcas`). |
 | SWU-09 | Probada | PU:40-69; VE:176-262 | vMix. Con el equipo de mentira (`marcas`). |
 | SWU-10 | Probada | PU:39-69; VE:176-262 | RGBlink. Con el equipo de mentira (`marcas`). |
@@ -138,12 +139,12 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | SWU-17 | Probada | VE:300-339; PU:384-413 | Exige dirección; «Probando…». |
 | SWU-18 | Probada | VE:300-326 | «GoStream_90743D responde: 11 fuentes». |
 | SWU-19 | Hecha | VE:300-326 | «No responde: {error}» en naranja y traducido. |
-| SWU-20 | Hecha | PU:318-349, 384-413, 470-478 | Tras un fallo de red busca esa marca; reconoce los errores de Windows. |
+| SWU-20 | Probada | PU:318-349, 384-413, 470-478 | Tras un fallo de red busca esa marca; reconoce los errores de Windows. Probada el 29 dic 2026. |
 | SWU-21 | No aplica | — | Red local es de macOS (ver Dudas: Firewall). |
 | SWU-22 | Probada | VT:384-407; PU:288-297 | Última sesión y «Reconectar» con la Osee. |
 | SWU-23 | Hecha | PU:318-349; VT:95-98 | Sin evento, franja «Sin evento» con «Conectar el evento». |
 | SWU-24 | Hecha | VE:217-287 | La hoja conserva lo escrito mientras está abierta. |
-| SWU-25 | Hecha | VE:346-357 | Si falla, la hoja queda abierta con el error. |
+| SWU-25 | Probada | VE:346-357 | Si falla, la hoja queda abierta con el error. Probada el 29 dic 2026: dice qué pasó y qué revisar, sin el texto técnico. |
 | MAPU-01 | Probada | VT:161-245 | Tira de 8: CAM 2 al aire y CAM 4 en preview. |
 | MAPU-02 | Probada | VT:147, 155; PU:69 | «Escenas de OBS» o «Entradas», con su ayuda. |
 | MAPU-03 | Probada | VT:281-309 | Dos columnas, una bajo 960 px. |
@@ -203,7 +204,7 @@ Lo que empieza con `core/` o `.github/` es del motor o del CI. Los números de l
 | ELE-15 | Hecha | MW; VE | «Salir» en la bandeja y en Ajustes; «Acerca de» en Ajustes. |
 | DSC-01 | Probada | VT:418-478; PU:415-455 | Buscar, Buscando… y Buscar de nuevo. Encontró una Osee simulada en la red en 7,7 s. |
 | DSC-02 | Hecha | VT:480-521 | Etiquetas «esta computadora», «contraseña» y «otra red». |
-| DSC-03 | Hecha | VT:452-475 | Sin resultados, general o de una marca. |
+| DSC-03 | Probada | VT:452-475 | Sin resultados, general o de una marca. Probada el 29 dic 2026. |
 | DSC-04 | Probada | VT:525-529 | Conecta directo; abre la hoja si pide contraseña o entradas. Conectó directo desde el resultado. |
 | DSC-05 | Hecha (motor) | core/discover.go | Redes privadas, a lo sumo /24. |
 | DSC-06 | Hecha (motor) | core/discover.go | TCP: 30 equipos a la vez. |
