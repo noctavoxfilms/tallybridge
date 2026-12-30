@@ -86,7 +86,7 @@ struct IFBColumn: View {
 
     var header: some View {
         HStack(spacing: 12) {
-            Text("IFB TALENT").font(TB.title(26, .heavy)).tracking(1)
+            Text("IFB").font(TB.title(26, .heavy)).tracking(1)
             Spacer()
             switch ifb.phase {
             case .off: Text(t("ui.ifbOff")).font(.system(size: 14)).foregroundStyle(TB.txt2)

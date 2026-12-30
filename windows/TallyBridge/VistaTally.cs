@@ -218,7 +218,7 @@ public sealed class VistaTally
             pila.Children.Add(numero);
             pila.Children.Add(estado);
             pila.Children.Add(fuentes);
-            var celda = new Border { Height = Compacta ? 140 : 200, Child = pila, Padding = new Thickness(4, 0, 4, 0) };
+            var celda = new Border { Height = Compacta ? 140 : 200, Child = pila, Padding = Compacta ? new Thickness(1, 0, 1, 0) : new Thickness(4, 0, 4, 0) };
             Grid.SetColumn(celda, cam - 1);
             _tira.Children.Add(celda);
             _celdas.Add((celda, numero, estado, fuentes));
@@ -268,8 +268,8 @@ public sealed class VistaTally
                 estado.Tag = marca + Idioma.Codigo;
                 estado.Child = aspecto switch
                 {
-                    Aspecto.Pgm => TB.Luz(L.T("ui.onAir"), TB.Red, Colors.White, 13),
-                    Aspecto.Pvw => TB.Luz("PREVIEW", TB.Yellow, TB.Hex(0x111111), 13),
+                    Aspecto.Pgm => TB.Luz(L.T("ui.onAir"), TB.Red, Colors.White, 13, Compacta ? 5 : 9),
+                    Aspecto.Pvw => TB.Luz("PREVIEW", TB.Yellow, TB.Hex(0x111111), 13, Compacta ? 5 : 9),
                     Aspecto.Libre => Centrado(TB.TextoTitulo(L.T("ui.free"), 13, TB.Peso.Bold, TB.Txt3, 0.8)),
                     _ => Centrado(TB.TextoTitulo(L.T("ui.noInput"), 12, TB.Peso.Bold, TB.Txt3, 0.5)),
                 };

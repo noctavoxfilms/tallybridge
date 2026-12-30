@@ -23,7 +23,9 @@ package core
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -397,9 +399,10 @@ func (e *Engine) postNow(r *tallyReq) {
 		label += " (reintento)"
 	}
 	if err != nil {
-		params["error"] = err.Error()
+		why := tallyNetErr(err).Error()
+		params["error"] = why
 		e.log(fmt.Sprintf("TALLY %s → %s", label, err.Error()), "error", key("logTallyNetFail", "logTallyRetryNetFail"), params)
-		e.emit("tally", withFields(body, map[string]any{"ok": false, "error": err.Error()}))
+		e.emit("tally", withFields(body, map[string]any{"ok": false, "error": why}))
 		e.tallyFailed(r)
 		return
 	}
@@ -421,7 +424,37 @@ func (e *Engine) postNow(r *tallyReq) {
 			e.tallyFailed(r)
 		}
 	}
-	e.emit("tally", withFields(body, map[string]any{"ok": ok, "status": res.StatusCode}))
+	out := map[string]any{"ok": ok, "status": res.StatusCode}
+	if !ok {
+		out["error"] = tallyHTTPErr(res.StatusCode).Error()
+	}
+	e.emit("tally", withFields(body, out))
+}
+
+// tallyNetErr: por qué no llegó el tally, en palabras para el operador (la app lo muestra en una franja). El detalle
+// técnico («dial tcp…») queda solo en el texto del registro del motor.
+func tallyNetErr(err error) error {
+	var cert *tls.CertificateVerificationError
+	switch {
+	case isTimeout(err) || errors.Is(err, context.DeadlineExceeded):
+		return errors.New("el servidor no respondió a tiempo. Se vuelve a intentar solo.")
+	case errors.As(err, &cert):
+		return errors.New("la conexión segura falló. Revisa la fecha y la hora de este equipo.")
+	}
+	return errors.New("no hay conexión con el servidor. Revisa el internet de este equipo.")
+}
+
+// tallyHTTPErr: lo mismo cuando el servidor contestó, pero no aceptó el pedido.
+func tallyHTTPErr(status int) error {
+	switch status {
+	case http.StatusUnauthorized:
+		return errors.New("la clave de la switcher no es la de este evento.")
+	case http.StatusPaymentRequired:
+		return errors.New("la cuenta del evento está vencida o llegó a su tope.")
+	case http.StatusTooManyRequests:
+		return errors.New("el servidor pidió esperar un momento. Se vuelve a intentar solo.")
+	}
+	return fmt.Errorf("el servidor respondió con un error (HTTP %d).", status)
 }
 
 // paramLabel: el pedido para el registro traducido («cam1+2 PROGRAM», o «— PROGRAM» sin cámaras).

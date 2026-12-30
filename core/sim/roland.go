@@ -37,7 +37,7 @@ type Roland struct {
 
 // NewRoland arranca un equipo con esta cantidad de entradas, todas en «unselected».
 func NewRoland(inputs int) (*Roland, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(nextPort()))
 	if err != nil {
 		return nil, err
 	}

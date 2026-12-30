@@ -425,7 +425,7 @@ public sealed partial class MainWindow : Window
         if (falla == _ifbAvisado) return;
         _ifbAvisado = falla;
         if (falla is null or FallaIfb.EventoTerminado || SeVe) return;
-        _bandeja?.Avisar("IFB TALENT", VistaIfb.TextoFranja(_ifb.Problema) ?? "");
+        _bandeja?.Avisar("IFB", VistaIfb.TextoFranja(_ifb.Problema) ?? "");
     }
 
     /// El color del ícono y su texto de ayuda: estado de la switcher, lo que está al aire y la sala.

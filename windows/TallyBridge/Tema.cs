@@ -111,7 +111,7 @@ public static class TB
     }
 
     /// Lo que está al aire: un bloque sólido, como una luz de tally (sin píldoras ni puntitos).
-    public static Border Luz(string texto, Color fondo, Color letra, double tamano = 14)
+    public static Border Luz(string texto, Color fondo, Color letra, double tamano = 14, double margen = 9)
     {
         var t = TextoTitulo(texto, tamano, Peso.ExtraBold, letra, tamano * 0.06);
         t.VerticalAlignment = VerticalAlignment.Center;
@@ -119,7 +119,7 @@ public static class TB
         {
             Background = P(fondo),
             CornerRadius = new CornerRadius(2),
-            Padding = new Thickness(9, 0, 9, 0),
+            Padding = new Thickness(margen, 0, margen, 0),
             Height = tamano + 12,
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = t,

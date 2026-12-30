@@ -109,7 +109,7 @@ type atemSimPkt struct {
 // NewAtem: una ATEM con 2 M/E, 4 keyers por M/E, 2 DSK y 10 entradas externas, más las internas de
 // siempre. PGM 1, PVW 2 en la M/E 1; 5 y 6 en la M/E 2.
 func NewAtem() (*Atem, error) {
-	pc, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	pc, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: nextPort()})
 	if err != nil {
 		return nil, err
 	}

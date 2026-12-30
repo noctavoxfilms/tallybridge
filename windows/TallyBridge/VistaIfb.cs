@@ -94,7 +94,7 @@ public sealed class VistaIfb
         var cabeza = new Grid { MinHeight = 30, ColumnSpacing = 12 };
         cabeza.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         cabeza.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var titulo = TB.TextoTitulo("IFB TALENT", 26, TB.Peso.ExtraBold, null, 1);
+        var titulo = TB.TextoTitulo("IFB", 26, TB.Peso.ExtraBold, null, 1);
         titulo.VerticalAlignment = VerticalAlignment.Center;
         cabeza.Children.Add(titulo);
         _cabeza?.Children.Remove(_estado); // un control tiene un solo lugar

@@ -35,7 +35,7 @@ type RGBlink struct {
 }
 
 func NewRGBlink() (*RGBlink, error) {
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: nextPort()})
 	if err != nil {
 		return nil, err
 	}

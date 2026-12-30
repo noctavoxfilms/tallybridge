@@ -41,7 +41,7 @@ type AVMatrix struct {
 
 // NewAVMatrix: replyPort es adonde contesta (0 = al puerto de origen de cada pedido).
 func NewAVMatrix(replyPort int) (*AVMatrix, error) {
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: nextPort()})
 	if err != nil {
 		return nil, err
 	}
