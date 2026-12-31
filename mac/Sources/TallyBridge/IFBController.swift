@@ -264,7 +264,26 @@ final class IFBController {
         hold(&pk.cue, 1, levels.cuePeakDb)
         hold(&pk.input, 2, input.peakDb)
         if pk.program != peaks.program || pk.cue != peaks.cue || pk.input != peaks.input { peaks = pk }
+        sendLevels()
         updateCueStatus()
+    }
+
+    // Al Talent le llega una sola mezcla, y de ahí no se puede separar el programa de la voz del Director. Mientras el
+    // Director habla, la app le muestra los dos niveles por separado (Javier, 31 dic 2026) con lo que mide esta mezcla:
+    // tres bytes, 15 veces por segundo, solo en ese rato. Versión, pico del programa (ya bajado) y pico de la voz, en dB
+    // por debajo de 0. Quien no conoce el tema `ifb-levels` lo ignora.
+    @ObservationIgnored private var levelTick = false
+    @ObservationIgnored private var levelMax: (program: Float, cue: Float) = (-127, -127)
+
+    private func sendLevels() {
+        guard publishing, cue?.mixed == true, let r = room else { levelTick = false; levelMax = (-127, -127); return }
+        levelMax = (max(levelMax.program, levels.programPeakDb), max(levelMax.cue, levels.cuePeakDb))
+        levelTick.toggle()
+        guard !levelTick else { return }
+        let byte = { (db: Float) in UInt8(min(127, max(0, -db.rounded()))) }
+        let data = Data([1, byte(levelMax.program), byte(levelMax.cue)])
+        levelMax = (-127, -127)
+        Task { try? await r.localParticipant.publish(data: data, options: DataPublishOptions(topic: "ifb-levels", reliable: false)) }
     }
 
     private func hold(_ v: inout Float, _ i: Int, _ new: Float) {
