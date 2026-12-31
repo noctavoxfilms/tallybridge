@@ -39,7 +39,7 @@ lleva «tally light» en lugar de «tally».
 **Descripción:**
 
 TallyBridge conecta tu switcher de video con TallyComm, el sistema de tally e intercomunicación para teléfonos. Cuando
-cambias de cámara, cada camarógrafo ve en su pantalla si está al aire (rojo) o en previa (verde).
+cambias de cámara, cada camarógrafo ve en su pantalla si está al aire (rojo) o en previo (verde).
 
 Conéctalo en un minuto: escribe la sala y la clave de tu evento, elige tu switcher y asigna cada entrada a una cámara. Si no
 sabes la dirección del switcher, TallyBridge lo busca en tu red.
@@ -55,7 +55,7 @@ TallyBridge es un complemento: necesitas un evento de TallyComm, que se crea en 
 TallyBridge no está afiliada a los fabricantes mencionados. Sus nombres y logos pertenecen a sus dueños.
 
 **Características:**
-- Tally en tiempo real para hasta 8 cámaras
+- Tally en tiempo real para hasta 12 cámaras
 - Ocho marcas de switchers y software de producción
 - Búsqueda de switchers en la red
 - Retorno IFB para el talento, con la voz del director
@@ -89,7 +89,7 @@ TallyBridge is a companion app: you need a TallyComm event, which you create at 
 TallyBridge is not affiliated with the manufacturers listed. Their names and logos belong to their owners.
 
 **Features:**
-- Real-time tally for up to 8 cameras
+- Real-time tally for up to 12 cameras
 - Eight brands of switchers and production software
 - Finds switchers on your network
 - IFB return for talent, with the director's voice

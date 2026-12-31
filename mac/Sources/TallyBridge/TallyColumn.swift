@@ -99,7 +99,7 @@ struct CameraStrip: View {
 
     var body: some View {
         HStack(spacing: 1) {
-            ForEach(1...8, id: \.self) { cam in cell(cam) }
+            ForEach(1...bridge.cells, id: \.self) { cam in cell(cam) }
         }
         .background(TB.b1)
         .clipShape(RoundedRectangle(cornerRadius: 3))
@@ -119,12 +119,13 @@ struct CameraStrip: View {
         case .none: (TB.bg, Color(hex: 0x4A4A4A))
         }
         return VStack(spacing: 8) {
-            Text("\(cam)").font(TB.title(compact ? 60 : 88)).foregroundStyle(num).minimumScaleFactor(0.5)
+            Text("\(cam)").font(TB.title(bridge.cells > 8 ? (compact ? 40 : 58) : (compact ? 60 : 88))).lineLimit(1).foregroundStyle(num).minimumScaleFactor(0.5)
             switch look {
             case .pgm: Light(text: t("ui.onAir"), bg: TB.red, fg: .white, size: 13)
             case .pvw: Light(text: t("ui.preview"), bg: TB.preview, fg: Color(hex: 0x111111), size: 13)
             case .free: Text(t("ui.free")).font(TB.title(13, .bold)).tracking(0.8).foregroundStyle(TB.txt3).frame(height: 25)
-            case .none: Text(t("ui.noInput")).font(TB.title(12, .bold)).tracking(0.5).foregroundStyle(TB.txt3).frame(height: 25)
+            case .none: Text(t("ui.noInput")).font(TB.title(12, .bold)).tracking(bridge.cells > 8 ? 0 : 0.5).foregroundStyle(TB.txt3)
+                .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5).frame(height: 25)      // con doce casillas entra justo
             }
             Text(bridge.sources(of: cam)).font(TB.title(14, .semibold)).foregroundStyle(TB.txt3)
                 .lineLimit(1).frame(height: 17)
@@ -188,7 +189,7 @@ struct InputsList: View {
                 get: { cam },
                 set: { bridge.setMapping(s.key, $0) })) {
                 Text(t("ui.noCamera")).tag(0)
-                ForEach(1...8, id: \.self) { Text("CAM \($0)").tag($0) }
+                ForEach(1...Bridge.maxCam, id: \.self) { Text("CAM \($0)").tag($0) }
             }
             .labelsHidden()
             .pickerStyle(.menu)

@@ -162,13 +162,13 @@ func intsEqual(a, b []int) bool {
 }
 
 // El tally del arranque pasa por la ruta normal: queda anotado (DESCONECTAR lo apaga) y no manda una
-// cámara mayor que 8. En la 1.5 salía directo y quedaba en rojo.
+// cámara mayor que 12. En la 1.5 salía directo y quedaba en rojo.
 func TestObsInitialTallyIsTracked(t *testing.T) {
 	tc := newFakeTallyComm(t)
 	sw := newObsSim(t)
 	e := newTestEngine(t, tc.URL)
 	e.SetMapping("Cam 1", 1)
-	e.SetMapping("Cam 2", 9) // TallyComm rechaza el pedido entero con una cámara mayor que 8
+	e.SetMapping("Cam 2", 13) // TallyComm rechaza el pedido entero con una cámara mayor que 12
 	if err := e.Connect(obsConfig(e, sw, "")); err != nil {
 		t.Fatal(err)
 	}
@@ -462,13 +462,13 @@ func TestObsConnectRefused(t *testing.T) {
 // AUTO-DETECTAR: la misma expresión que la ventana de la 1.5.
 func TestObsAutoDetect(t *testing.T) {
 	var scenes []Scene
-	for _, n := range []string{"CAM 1", "Camera-2", "cámara #3", "CÁMARA_4", "Wide", "cam 9", "Cam 0",
+	for _, n := range []string{"CAM 1", "Camera-2", "cámara #3", "CÁMARA_4", "Wide", "cam 12", "cam 13", "Cam 0",
 		"PiP cam5 + cam6", "cam\u00a07", "Cam 007", "Escena"} {
 		scenes = append(scenes, Scene{Key: n, Name: n})
 	}
 	got := ObsAutoDetect(scenes)
 	want := map[string]int{"CAM 1": 1, "Camera-2": 2, "cámara #3": 3, "CÁMARA_4": 4, "PiP cam5 + cam6": 5,
-		"cam\u00a07": 7, "Cam 007": 7}
+		"cam\u00a07": 7, "Cam 007": 7, "cam 12": 12}
 	if len(got) != len(want) {
 		t.Fatalf("detectadas: %v", got)
 	}

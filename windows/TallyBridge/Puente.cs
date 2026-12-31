@@ -514,6 +514,12 @@ public sealed class Puente
         }
     }
 
+    /// El máximo del motor (MaxCam en config.go).
+    public const int MaxCam = 12;
+
+    /// Cuántas casillas muestra la tira: ocho, o doce si hay una entrada puesta en la 9 o más.
+    public int Casillas => Escenas.Any(s => Mapeo.TryGetValue(s.Clave, out var c) && c > 8) || CamsPgm.Any(c => c > 8) || CamsPvw.Any(c => c > 8) ? MaxCam : 8;
+
     public Aspecto Ver(int cam)
     {
         if (CamsPgm.Contains(cam)) return Aspecto.Pgm;
@@ -598,7 +604,7 @@ public sealed class Puente
         foreach (var s in Escenas)
         {
             var m = CamaraEnNombre.Match(s.Nombre);
-            if (m.Success && int.TryParse(m.Groups[1].Value, out var cam) && cam is >= 1 and <= 8)
+            if (m.Success && int.TryParse(m.Groups[1].Value, out var cam) && cam is >= 1 and <= MaxCam)
             {
                 Mapear(s.Clave, cam);
                 n++;

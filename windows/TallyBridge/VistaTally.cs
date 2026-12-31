@@ -202,10 +202,11 @@ public sealed class VistaTally
             CornerRadius = new CornerRadius(3),
         };
         AutomationProperties.SetName(_tira, L.T("ui.stripLabel"));
-        for (var cam = 1; cam <= 8; cam++)
+        var casillas = _p.Casillas;
+        for (var cam = 1; cam <= casillas; cam++)
         {
             _tira.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var numero = TB.TextoTitulo(cam.ToString(), Compacta ? 60 : 88, TB.Peso.Black);
+            var numero = TB.TextoTitulo(cam.ToString(), casillas > 8 ? (Compacta ? 36 : 54) : Compacta ? 60 : 88, TB.Peso.Black);
             numero.HorizontalAlignment = HorizontalAlignment.Center;
             numero.TextLineBounds = TextLineBounds.Tight;
             var estado = new Border { Height = 25, HorizontalAlignment = HorizontalAlignment.Center };
@@ -246,6 +247,12 @@ public sealed class VistaTally
         }
 
         // La tira: a oscuras si se cortó; el destello de la 1.5 en cada envío de PGM o PVW.
+        if (_celdas.Count != _p.Casillas)      // se asignó o se quitó una cámara de la 9 en adelante
+        {
+            var donde = Contenido.Children.IndexOf(_tira);
+            ArmarTira();
+            if (donde >= 0) Contenido.Children[donde] = _tira;
+        }
         var oscura = !_p.Conectada;
         _tira.Opacity = oscura ? 0.45 : (_p.DestelloPgm || _p.DestelloPvw ? 0.85 : 1);
         for (var i = 0; i < _celdas.Count; i++)
@@ -271,7 +278,7 @@ public sealed class VistaTally
                     Aspecto.Pgm => TB.Luz(L.T("ui.onAir"), TB.Red, Colors.White, 13, Compacta ? 5 : 9),
                     Aspecto.Pvw => TB.Luz(L.T("ui.preview"), TB.Preview, TB.Hex(0x111111), 13, Compacta ? 5 : 9),
                     Aspecto.Libre => Centrado(TB.TextoTitulo(L.T("ui.free"), 13, TB.Peso.Bold, TB.Txt3, 0.8)),
-                    _ => Centrado(TB.TextoTitulo(L.T("ui.noInput"), 12, TB.Peso.Bold, TB.Txt3, 0.5)),
+                    _ => Centrado(TB.TextoTitulo(L.T("ui.noInput"), _p.Casillas > 8 ? 10 : 12, TB.Peso.Bold, TB.Txt3, _p.Casillas > 8 ? 0 : 0.5)),
                 };
             }
             fuentes.Text = _p.FuentesDe(cam);
@@ -387,8 +394,8 @@ public sealed class VistaTally
 
         var menu = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
         menu.Items.Add(L.T("ui.noCamera"));
-        for (var n = 1; n <= 8; n++) menu.Items.Add("CAM " + n);
-        menu.SelectedIndex = cam is >= 0 and <= 8 ? cam : 0;
+        for (var n = 1; n <= Puente.MaxCam; n++) menu.Items.Add("CAM " + n);
+        menu.SelectedIndex = cam is >= 0 and <= Puente.MaxCam ? cam : 0;
         AutomationProperties.SetName(menu, L.T("ui.cameraFor", ("name", s.Nombre)));
         menu.SelectionChanged += (_, _) =>
         {

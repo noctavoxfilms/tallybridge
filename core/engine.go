@@ -222,7 +222,7 @@ func (e *Engine) currentScenes() (string, string) {
 	return e.pgmScene, e.pvwScene
 }
 
-// camOf: la cámara de una escena, solo si TallyComm la acepta (1 a 8).
+// camOf: la cámara de una escena, solo si TallyComm la acepta (1 a 12).
 func (e *Engine) camOfLocked(key string) int {
 	if key == "" {
 		return 0
@@ -349,7 +349,7 @@ func (e *Engine) setScenes(id uint64, list []Scene, autoMap []string) int {
 	// El auto-mapeo no pisa lo que puso el operador. Nuevo en la 2.0: tampoco un «sin cámara» (0)
 	// elegido a mano; en la 1.5 desmapear borraba la clave y la próxima conexión la volvía a mapear.
 	for i, k := range autoMap {
-		if i >= MaxCam {
+		if i >= AutoCam {
 			break
 		}
 		if k == "" {

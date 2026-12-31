@@ -38,7 +38,7 @@ func TestCallConnectKeepsOtherBrands(t *testing.T) {
 func TestCallMappingValidates(t *testing.T) {
 	tc := newFakeTallyComm(t)
 	e := newTestEngine(t, tc.URL)
-	for _, a := range []string{`{"sceneName":"","cameraNumber":2}`, `{"sceneName":"x","cameraNumber":9}`, `{"sceneName":"x","cameraNumber":-1}`} {
+	for _, a := range []string{`{"sceneName":"","cameraNumber":2}`, `{"sceneName":"x","cameraNumber":13}`, `{"sceneName":"x","cameraNumber":-1}`} {
 		r, _ := e.Call("mapping", []byte(a))
 		if m := r.(map[string]any); m["ok"] != false {
 			t.Fatalf("%s: tendría que fallar, dio %v", a, m)

@@ -226,7 +226,7 @@ internal sealed class MenuBandeja
             CornerRadius = new CornerRadius(3),
         };
         AutomationProperties.SetName(tira, L.T("ui.stripLabel"));
-        for (var cam = 1; cam <= 8; cam++)
+        for (var cam = 1; cam <= _p.Casillas; cam++)
         {
             tira.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var aspecto = _p.Conectada ? _p.Ver(cam) : Aspecto.Nada;

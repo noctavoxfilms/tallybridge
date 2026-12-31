@@ -671,7 +671,7 @@ func (o *obs) Close() {
 var obsCamPattern = regexp.MustCompile(`(?i)(?:cam(?:era)?|cámara)[\s\x{000B}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}_#-]*(\d+)`)
 
 // ObsAutoDetect: lo que hacía AUTO-DETECTAR en la ventana de la 1.5 con las escenas de OBS. Una escena
-// llamada «Cam 2», «Camera 3» o «Cámara 4» va a esa cámara (solo de 1 a 8). Devuelve escena → cámara;
+// llamada «Cam 2», «Camera 3» o «Cámara 4» va a esa cámara (solo de 1 a 12). Devuelve escena → cámara;
 // la app lo guarda con SetMapping, escena por escena, como la ventana.
 func ObsAutoDetect(scenes []Scene) map[string]int {
 	out := map[string]int{}

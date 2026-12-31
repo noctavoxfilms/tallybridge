@@ -18,7 +18,11 @@ import (
 
 // Máximo número de cámara que acepta TallyComm (CFG.CAM_MAX del servidor). Una cámara mayor hace que
 // TallyComm rechace el pedido entero, así que no se mapea ni se envía.
-const MaxCam = 8
+const MaxCam = 12
+
+// Hasta qué cámara se asigna sola al conectar. De la 9 en adelante se elige a mano: en un switcher de 8, lo que sigue son las
+// imágenes fijas y el color, no cámaras.
+const AutoCam = 8
 
 // Cuántas direcciones que conectaron se recuerdan por switcher (la más nueva primero).
 const historyMax = 6

@@ -330,7 +330,7 @@
   "ui.trayRunning": "El tally sigue activo. Para abrir TallyBridge o salir, usa su ícono junto al reloj.",
   "ui.reconnecting": "Reconectando…",
   "ui.retryNow": "Reintentar ahora",
-  "ui.preview": "PREVIA",
+  "ui.preview": "PREVIO",
   "ui.room": "Código del evento",
   "ui.save": "Guardar",
   "ui.search": "Buscar",

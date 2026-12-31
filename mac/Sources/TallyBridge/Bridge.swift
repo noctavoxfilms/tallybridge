@@ -289,6 +289,11 @@ final class Bridge {
 
     enum CamLook { case pgm, pvw, free, none }
 
+    /// El máximo del motor (MaxCam en config.go).
+    nonisolated static let maxCam = 12
+    /// Cuántas casillas muestra la tira: ocho, o doce si hay una entrada puesta en la 9 o más.
+    var cells: Int { scenes.contains { (mapping[$0.key] ?? 0) > 8 } || (pgmCams + pvwCams).contains { $0 > 8 } ? Bridge.maxCam : 8 }
+
     func look(_ cam: Int) -> CamLook {
         if pgmCams.contains(cam) { return .pgm }
         if pvwCams.contains(cam) { return .pvw }
@@ -347,7 +352,7 @@ final class Bridge {
         for s in scenes {
             let r = NSRange(s.name.startIndex..., in: s.name)
             if let m = re.firstMatch(in: s.name, range: r), let rr = Range(m.range(at: 1), in: s.name),
-               let cam = Int(s.name[rr]), (1...8).contains(cam) {
+               let cam = Int(s.name[rr]), (1...Bridge.maxCam).contains(cam) {
                 setMapping(s.key, cam)
                 n += 1
             }

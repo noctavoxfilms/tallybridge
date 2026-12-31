@@ -60,7 +60,7 @@ struct MenuBarView: View {
 
     var mini: some View {
         HStack(spacing: 1) {
-            ForEach(1...8, id: \.self) { cam in
+            ForEach(1...bridge.cells, id: \.self) { cam in
                 let look = bridge.connected ? bridge.look(cam) : .none
                 let (bg, fg): (Color, Color) = switch look {
                 case .pgm: (TB.redBg, TB.red)
@@ -68,7 +68,7 @@ struct MenuBarView: View {
                 case .free: (Color(hex: 0x161616), Color(hex: 0x9A9A9A))
                 case .none: (TB.bg, Color(hex: 0x4A4A4A))
                 }
-                Text("\(cam)").font(TB.title(22)).foregroundStyle(fg)
+                Text("\(cam)").font(TB.title(bridge.cells > 8 ? 17 : 22)).foregroundStyle(fg)
                     .frame(maxWidth: .infinity).frame(height: 40).background(bg)
             }
         }

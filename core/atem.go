@@ -819,7 +819,7 @@ func (st *atemState) scenes() ([]Scene, []string) {
 	// Como la 1.5: la entrada N va a la cámara N. Una entrada que falta deja su cámara sin mapear.
 	var auto []string
 	last := 0
-	for n := 1; n <= MaxCam; n++ {
+	for n := 1; n <= AutoCam; n++ {
 		if ext[n] {
 			last = n
 		}
