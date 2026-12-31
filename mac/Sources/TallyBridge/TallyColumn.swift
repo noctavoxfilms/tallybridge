@@ -401,7 +401,7 @@ struct BrandSheet: View {
             Text(t(brand.keyPrefix + "Guide")).font(.system(size: 14, weight: .semibold)).foregroundStyle(TB.txt2)
             ForEach(1...brand.guideSteps, id: \.self) { i in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(i)").font(TB.title(16, .heavy)).foregroundStyle(TB.blue).frame(width: 16)
+                    Text("\(i)").font(TB.title(16, .heavy)).foregroundStyle(TB.voice).frame(width: 16)
                     Text(markdown(t(brand.keyPrefix + "Step\(i)"))).font(.system(size: 14))
                         .fixedSize(horizontal: false, vertical: true)
                 }

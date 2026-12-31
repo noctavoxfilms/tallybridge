@@ -84,7 +84,7 @@ struct MenuBarView: View {
             HStack(spacing: 8) {
                 Text("IFB").font(TB.title(16, .heavy)).tracking(0.6)
                 switch ifb.phase {
-                case .publishing: Light(text: t("ui.ifbPublishing"), bg: TB.blue, fg: .black, size: 12)
+                case .publishing: Light(text: t("ui.ifbPublishing"), bg: TB.voice, fg: .black, size: 12)
                 case .reconnecting, .retrying: Light(text: t("ui.ifbReconnectingBlock"), bg: TB.orange, fg: .black, size: 12)
                 default: Light(text: t("ui.ifbStartingBlock"), bg: TB.s2, fg: TB.txt2, size: 12)
                 }

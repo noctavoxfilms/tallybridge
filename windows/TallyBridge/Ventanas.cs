@@ -79,7 +79,7 @@ public sealed class Ventanas
 
     // MARK: Evento
 
-    /// «Conecta tu evento»: sala y clave de la switcher (la «SWITCHER API KEY» del evento en tallycomm.com).
+    /// «Conecta tu evento»: sala y clave del switcher (la «SWITCHER API KEY» del evento en tallycomm.com).
     /// Se guarda sin tocar la switcher; si hay cámaras encendidas, pasan a la sala nueva.
     public async void Evento()
     {

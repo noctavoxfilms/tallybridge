@@ -448,7 +448,7 @@ func tallyNetErr(err error) error {
 func tallyHTTPErr(status int) error {
 	switch status {
 	case http.StatusUnauthorized:
-		return errors.New("la clave de la switcher no es la de este evento.")
+		return errors.New("la clave del switcher no es la de este evento.")
 	case http.StatusPaymentRequired:
 		return errors.New("la cuenta del evento está vencida o llegó a su tope.")
 	case http.StatusTooManyRequests:

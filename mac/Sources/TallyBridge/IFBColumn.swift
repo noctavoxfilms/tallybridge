@@ -93,11 +93,11 @@ struct IFBColumn: View {
             case .authorizing: Text(t("ui.ifbStepAuthorizing")).font(.system(size: 14)).foregroundStyle(TB.txt2)
             case .connecting: Text(t("ui.ifbStepConnecting")).font(.system(size: 14)).foregroundStyle(TB.txt2)
             case .opening: Text(t("ui.ifbStepOpening")).font(.system(size: 14)).foregroundStyle(TB.txt2)
-            case .publishing: Light(text: t("ui.ifbPublishing"), bg: TB.blue, fg: .black)
+            case .publishing: Light(text: t("ui.ifbPublishing"), bg: TB.voice, fg: .black)
             case .reconnecting: Light(text: t("ui.ifbReconnectingBlock"), bg: TB.orange, fg: .black)
             case .retrying:
                 if ifb.waitingForEvent {
-                    Text(t("ui.ifbWaitingEvent")).font(.system(size: 14)).foregroundStyle(TB.blueText)
+                    Text(t("ui.ifbWaitingEvent")).font(.system(size: 14)).foregroundStyle(TB.voiceText)
                 } else {
                     Light(text: t("ui.ifbReconnectingBlock"), bg: TB.orange, fg: .black)
                 }
@@ -175,7 +175,7 @@ struct IFBColumn: View {
                     Text(t("ui.ifbNoSignal")).foregroundStyle(TB.orange).fontWeight(.semibold)
                 } else {
                     Text(dbText(db))
-                    if ghost != nil { Text(t("ui.ifbDucked")).foregroundStyle(TB.blueText).fontWeight(.semibold) }
+                    if ghost != nil { Text(t("ui.ifbDucked")).foregroundStyle(TB.voiceText).fontWeight(.semibold) }
                 }
             }
             .font(.system(size: 14).monospacedDigit())
@@ -194,7 +194,7 @@ struct IFBColumn: View {
                 Spacer()
                 switch ifb.cueStatus {
                 case .speaking(let n):
-                    Text(t("ui.ifbCueSpeaking", ["name": n])).foregroundStyle(TB.blueText).fontWeight(.semibold)
+                    Text(t("ui.ifbCueSpeaking", ["name": n])).foregroundStyle(TB.voiceText).fontWeight(.semibold)
                     Text(dbText(db))
                 case .connected(let n):
                     Text(t("ui.ifbCueConnected", ["name": n])).foregroundStyle(TB.txt2)
@@ -250,7 +250,7 @@ struct IFBColumn: View {
             Toggle(isOn: $ifb.autoStart) { Text(t("ui.ifbAutoStart")).font(.system(size: 15)) }
                 .toggleStyle(.checkbox)
             if ifb.waitingForEvent {
-                Text(t("ui.ifbWaitingEvent")).font(.system(size: 14)).foregroundStyle(TB.blueText)
+                Text(t("ui.ifbWaitingEvent")).font(.system(size: 14)).foregroundStyle(TB.voiceText)
             }
         }
     }
@@ -262,8 +262,8 @@ struct IFBColumn: View {
                     Label(ifb.listening ? t("ui.ifbListenStop") : t("ui.ifbListen"), systemImage: "headphones")
                         .font(.system(size: 15, weight: .semibold))
                         .frame(maxWidth: .infinity).frame(height: 42)
-                        .background(ifb.listening ? TB.blue.opacity(0.25) : TB.s2, in: RoundedRectangle(cornerRadius: 3))
-                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(ifb.listening ? TB.blue : TB.b1, lineWidth: 1))
+                        .background(ifb.listening ? TB.voice.opacity(0.25) : TB.s2, in: RoundedRectangle(cornerRadius: 3))
+                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(ifb.listening ? TB.voice : TB.b1, lineWidth: 1))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -327,8 +327,8 @@ struct MeterBar: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(TB.s1)
                 Rectangle().fill(TB.orange.opacity(0.28)).frame(width: w * 0.1).offset(x: w * 0.9)
-                if let gh = ghost { Rectangle().fill(TB.blue.opacity(0.22)).frame(width: w * Self.x(gh)) }
-                Rectangle().fill(TB.blue).frame(width: w * Self.x(db))
+                if let gh = ghost { Rectangle().fill(TB.voice.opacity(0.22)).frame(width: w * Self.x(gh)) }
+                Rectangle().fill(TB.voice).frame(width: w * Self.x(db))
                 if peak > -60 { Rectangle().fill(.white).frame(width: 2).offset(x: min(w - 2, w * Self.x(peak))) }
             }
         }
@@ -375,7 +375,7 @@ struct InputsPopover: View {
             }
             .frame(maxHeight: 360)
             Button { ifb.showInputs = false; ifb.showGuide = true } label: {
-                Text(t("ui.ifbWhereFrom")).font(.system(size: 14, weight: .semibold)).foregroundStyle(TB.blueText)
+                Text(t("ui.ifbWhereFrom")).font(.system(size: 14, weight: .semibold)).foregroundStyle(TB.voiceText)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)
                     .contentShape(Rectangle())
             }
@@ -390,7 +390,7 @@ struct InputsPopover: View {
         let selected = ifb.choice == nil
         return Button { ifb.clearInput() } label: {
             HStack(spacing: 10) {
-                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(TB.blueText)
+                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(TB.voiceText)
                     .opacity(selected ? 1 : 0).frame(width: 16)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t("ui.ifbNoInputChosen")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
@@ -416,7 +416,7 @@ struct InputsPopover: View {
         let muted = o.subtitle == t("ui.ifbBuiltInMic")
         return Button { ifb.select(o.choice) } label: {
             HStack(spacing: 10) {
-                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(TB.blueText)
+                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(TB.voiceText)
                     .opacity(selected ? 1 : 0).frame(width: 16)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(o.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(muted ? TB.txt3 : .white).lineLimit(1)

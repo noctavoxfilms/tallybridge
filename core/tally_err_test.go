@@ -28,7 +28,7 @@ func TestTallyErrorEnPalabras(t *testing.T) {
 		"sin DNS":     {tallyNetErr(noDNS), "no hay conexión"},
 		"certificado": {tallyNetErr(badCert), "conexión segura"},
 		"lento":       {tallyNetErr(slow), "a tiempo"},
-		"401":         {tallyHTTPErr(401), "clave de la switcher"},
+		"401":         {tallyHTTPErr(401), "clave del switcher"},
 		"402":         {tallyHTTPErr(402), "vencida"},
 		"429":         {tallyHTTPErr(429), "esperar"},
 		"503":         {tallyHTTPErr(503), "HTTP 503"},

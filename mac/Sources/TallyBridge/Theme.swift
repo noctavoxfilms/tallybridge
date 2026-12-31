@@ -33,8 +33,8 @@ enum TB {
     static let preview = Color(hex: 0x00D94F)
     static let previewBg = Color(hex: 0x002A11)
     static let yellow = Color(hex: 0xFFCC00)
-    static let blue = Color(hex: 0x3090FF)
-    static let blueText = Color(hex: 0x6FB2FF)
+    static let voice = Color.white          // la voz y los niveles, en blanco (Javier, 31 dic 2026: nada de azul)
+    static let voiceText = Color.white
     static let orange = Color(hex: 0xFF8C00)
 
     /// Barlow Condensed y Share Tech Mono (licencia OFL) van en Resources/fonts si están; sin ellas,
