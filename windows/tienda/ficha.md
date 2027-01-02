@@ -19,7 +19,7 @@ Borrador (22 dic 2026; textos y paquete al día el 1 ene 2027). **No se envía a
 
 **Puesto el 1 ene 2027 en Partner Center:** textos con «IFB y retorno de programa» y 12 cámaras, capturas de la 2.0.4 en los tres idiomas y notas para el
 revisor. El paquete que va es el 2.0.4.0 (armado 53241986996, commit `20478c0`, md5 `114c1167949ed461ea6e742ca5634a78`, certificación de Microsoft en verde);
-lo arrastró Javier y está validado, solo para «Windows 10/11 Desktop». Las seis secciones dicen «Completado»; faltan las credenciales y su sí para enviar. Una captura se cambia subiendo la imagen en su mismo recuadro: conserva su texto.
+lo arrastró Javier y está validado, solo para «Windows 10/11 Desktop». Las seis secciones dicen «Completado» y las credenciales están puestas; faltan la prueba frente a la laptop y su sí para enviar. Una captura se cambia subiendo la imagen en su mismo recuadro: conserva su texto.
 
 | Sección | Estado |
 |---|---|
@@ -30,7 +30,7 @@ lo arrastró Javier y está validado, solo para «Windows 10/11 Desktop». Las s
 | Notas para el revisor | Guardadas, sin credenciales («Información adicional sobre pruebas») |
 | Paquetes | Completa: `TallyBridge-Store-x64.msix` 2.0.4.0, validado; el 2.0.0.0 se quitó |
 | Clasificación por edades | Completa (IARC 10.4): apta para todo público, con «Interacción de usuarios». Tipo «Todos los demás»; «Sí» a que los usuarios interactúan por voz (el Cue) y a que se limita a invitados (sala y PIN); el resto, «No» |
-| Credenciales del evento de prueba | **Faltan** (Javier, el día del envío) |
+| Credenciales del evento de prueba | Puestas por Javier (1 ene 2027): `Room` y `Key` del evento «Demo Show». Si se cambia la clave del switcher de ese evento, hay que cambiarla también ahí |
 
 Al llenar una descripción: las palabras clave no se guardan si son lo último que se tocó (cambiar otro campo después, y
 recién ahí guardar), y una que coincide con el principio de una sugerencia se borra al apretar Enter. Por eso la de México
