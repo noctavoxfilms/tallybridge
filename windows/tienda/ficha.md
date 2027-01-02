@@ -1,6 +1,6 @@
 # Ficha de TallyBridge en la Microsoft Store
 
-Borrador (22 dic 2026). **No se envía a revisión sin el visto bueno de Javier.** El paquete sale del trabajo «paquete» de
+Borrador (22 dic 2026; textos y paquete al día el 1 ene 2027). **No se envía a revisión sin el visto bueno de Javier.** El paquete sale del trabajo «paquete» de
 `.github/workflows/windows.yml` (`TallyBridge-Store-x64.msix`, sin firma: lo firma Microsoft).
 
 | Dato | Valor |
@@ -16,6 +16,10 @@ Borrador (22 dic 2026). **No se envía a revisión sin el visto bueno de Javier.
 | Fecha límite del nombre | 22 mar 2027 |
 
 ## Estado del borrador en Partner Center (22 dic 2026)
+
+**Por cambiar en Partner Center antes de enviar (1 ene 2027):** el paquete (está cargado el 2.0.0.0; va el 2.0.4.0: armado 53241986996, commit `20478c0`, md5 `114c1167949ed461ea6e742ca5634a78`, certificación de Microsoft en verde), las capturas
+(las cargadas tienen el azul que ya no se usa) y los textos de abajo, que ahora dicen «IFB y retorno de programa» («IFB and program
+feed»), como TallyComm y la web.
 
 | Sección | Estado |
 |---|---|
@@ -34,7 +38,7 @@ lleva «tally light» en lugar de «tally».
 
 ## Español
 
-**Descripción breve:** Lleva el tally de tu switcher y el retorno IFB a los teléfonos de tu equipo con TallyComm.
+**Descripción breve:** Lleva el tally de tu switcher y el IFB y retorno de programa a tu equipo con TallyComm.
 
 **Descripción:**
 
@@ -44,7 +48,7 @@ cambias de cámara, cada camarógrafo ve en su pantalla si está al aire (rojo) 
 Conéctalo en un minuto: escribe la sala y la clave de tu evento, elige tu switcher y asigna cada entrada a una cámara. Si no
 sabes la dirección del switcher, TallyBridge lo busca en tu red.
 
-También lleva el retorno IFB a tu talento: le envía el audio de programa y la voz del director, que baja el programa solo
+También lleva el IFB y retorno de programa a presentadores, talento y corresponsales: les envía el audio de programa y la voz del director, que baja el programa solo
 mientras habla. Funciona con cualquier entrada de audio del equipo y no necesita un switcher conectado.
 
 Funciona con OBS Studio, vMix, Blackmagic ATEM, NewTek/Vizrt TriCaster, Roland Smart Tally, Osee GoStream, RGBlink mini y
@@ -58,7 +62,7 @@ TallyBridge no está afiliada a los fabricantes mencionados. Sus nombres y logos
 - Tally en tiempo real para hasta 12 cámaras
 - Ocho marcas de switchers y software de producción
 - Búsqueda de switchers en la red
-- Retorno IFB para el talento, con la voz del director
+- IFB y retorno de programa para el talento, con la voz del director
 - Se reconecta sola si se corta el switcher o la red
 - Apaga el tally al salir: ninguna cámara queda en rojo por error
 - Sigue en la bandeja aunque cierres la ventana
@@ -68,7 +72,7 @@ TallyBridge no está afiliada a los fabricantes mencionados. Sus nombres y logos
 
 ## English
 
-**Short description:** Sends your switcher's tally and an IFB return to your crew's phones with TallyComm.
+**Short description:** Sends your switcher's tally and the IFB and program feed to your crew with TallyComm.
 
 **Description:**
 
@@ -78,7 +82,7 @@ each operator sees on their phone whether they are on air (red) or in preview (g
 Set it up in a minute: enter your event's room and key, pick your switcher and assign each input to a camera. If you don't know
 the switcher's address, TallyBridge finds it on your network.
 
-It also carries the IFB return to your talent: program audio plus the director's voice, which lowers the program only while the
+It also carries the IFB and program feed to presenters, talent and reporters: program audio plus the director's voice, which lowers the program only while the
 director is speaking. It works with any audio input on your PC and doesn't need a switcher connected.
 
 Works with OBS Studio, vMix, Blackmagic ATEM, NewTek/Vizrt TriCaster, Roland Smart Tally, Osee GoStream, RGBlink mini and
@@ -92,7 +96,7 @@ TallyBridge is not affiliated with the manufacturers listed. Their names and log
 - Real-time tally for up to 12 cameras
 - Eight brands of switchers and production software
 - Finds switchers on your network
-- IFB return for talent, with the director's voice
+- IFB and program feed for talent, with the director's voice
 - Reconnects by itself if the switcher or the network drops
 - Turns tally off when you quit, so no camera is left red by mistake
 - Keeps running in the tray when you close the window
@@ -110,7 +114,7 @@ Partner Center, en la tabla «Credenciales» y no en la nota; no van en este arc
 > 2. Pick OBS Studio (free, obsproject.com) with its WebSocket server enabled in Tools > WebSocket Server Settings, or any
 >    supported switcher on the same network. Assign an input to camera 1 and connect.
 > 3. Switch scenes in OBS: the camera tile turns red in TallyBridge.
-> 4. For the IFB return, choose any audio input and press Start IFB. Windows may ask for microphone access at that point.
+> 4. For the IFB and program feed, choose any audio input and press Start IFB. Windows may ask for microphone access at that point.
 > Closing the window keeps the app in the tray, because it is used during live shows. Quit from the tray icon or from Settings.
 
 **Why runFullTrust** (capacidad restringida, hay que justificarla al enviar):
