@@ -185,7 +185,7 @@ public sealed class Ventanas
             var paso = new Grid { ColumnSpacing = 10 };
             paso.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
             paso.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            paso.Children.Add(TB.TextoTitulo(i.ToString(), 16, TB.Peso.ExtraBold, TB.Blue));
+            paso.Children.Add(TB.TextoTitulo(i.ToString(), 16, TB.Peso.ExtraBold, TB.Voz));
             var texto = TB.ConNegrita(L.T(m.PrefijoClave + "Step" + i), 14);
             Grid.SetColumn(texto, 1);
             paso.Children.Add(texto);

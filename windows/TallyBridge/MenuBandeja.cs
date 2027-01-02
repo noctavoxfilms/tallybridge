@@ -291,7 +291,7 @@ internal sealed class MenuBandeja
         fila.Children.Add(titulo);
         var luz = _ifb.Fase switch
         {
-            FaseIfb.Publicando => TB.Luz(L.T("ui.ifbPublishing"), TB.Blue, Colors.Black, 12),
+            FaseIfb.Publicando => TB.Luz(L.T("ui.ifbPublishing"), TB.Voz, Colors.Black, 12),
             FaseIfb.Reconectando => TB.Luz(L.T("ui.ifbReconnectingBlock"), TB.Orange, Colors.Black, 12),
             FaseIfb.Reintentando when !_ifb.EsperandoEvento => TB.Luz(L.T("ui.ifbReconnectingBlock"), TB.Orange, Colors.Black, 12),
             _ => TB.Luz(L.T("ui.ifbStartingBlock"), TB.S2, TB.Txt2, 12),

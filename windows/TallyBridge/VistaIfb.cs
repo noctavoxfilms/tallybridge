@@ -156,7 +156,7 @@ public sealed class VistaIfb
         AutomationProperties.SetName(_auto, L.T("ui.ifbAutoStart"));
         _auto.Click += (_, _) => _i.AutoInicio = _auto.IsChecked == true;
         _apagado.Children.Add(_auto);
-        _esperando = TB.Texto(L.T("ui.ifbWaitingEvent"), 14, TB.BlueText);
+        _esperando = TB.Texto(L.T("ui.ifbWaitingEvent"), 14, TB.Voz);
         _apagado.Children.Add(_esperando);
         Contenido.Children.Add(_apagado);
 
@@ -190,9 +190,9 @@ public sealed class VistaIfb
         _escuchar = new ToggleButton { Content = dentro };
         foreach (var e in new[] { "", "PointerOver", "Pressed" })
         {
-            _escuchar.Resources["ToggleButtonBackgroundChecked" + e] = TB.P(Color.FromArgb(0x40, TB.Blue.R, TB.Blue.G, TB.Blue.B));
-            _escuchar.Resources["ToggleButtonForegroundChecked" + e] = TB.P(Colors.White);
-            _escuchar.Resources["ToggleButtonBorderBrushChecked" + e] = TB.P(TB.Blue);
+            var blanco = TB.P(e.Length == 0 ? Colors.White : TB.Hex(e == "Pressed" ? 0xCCCCCCu : 0xE6E6E6u));
+            _escuchar.Resources["ToggleButtonBackgroundChecked" + e] = _escuchar.Resources["ToggleButtonBorderBrushChecked" + e] = blanco;
+            _escuchar.Resources["ToggleButtonForegroundChecked" + e] = TB.P(Colors.Black);
         }
         _escuchar.Click += (_, _) =>
         {
@@ -203,10 +203,7 @@ public sealed class VistaIfb
         Botones.Children.Add(_escuchar);
 
         _detener = TB.Boton(L.T("ui.ifbStop"), _i.Detener);
-        var rojo = TB.Hex(0xFF6B6B);
-        TB.Colores(_detener, "Button", Colors.Transparent, Color.FromArgb(0x26, 0xFF, 0x3B, 0x3B), Color.FromArgb(0x40, 0xFF, 0x3B, 0x3B), rojo);
-        foreach (var e in new[] { "", "PointerOver", "Pressed" })
-            _detener.Resources["ButtonBorderBrush" + e] = TB.P(Color.FromArgb(0xA6, 0xFF, 0x3B, 0x3B));
+        TB.Colores(_detener, "Button", TB.Detener, TB.Hex(0xA81218), TB.Hex(0x8C0F14), Colors.White);
         Ancho(_detener);
         Grid.SetColumn(_detener, 1);
         Botones.Children.Add(_detener);
@@ -330,9 +327,9 @@ public sealed class VistaIfb
         };
         _estado.Child = clave switch
         {
-            "ui.ifbPublishing" => TB.Luz(L.T(clave), TB.Blue, Colors.Black),
+            "ui.ifbPublishing" => TB.Luz(L.T(clave), TB.Voz, Colors.Black),
             "ui.ifbReconnectingBlock" => TB.Luz(L.T(clave), TB.Orange, Colors.Black),
-            "ui.ifbWaitingEvent" => Paso(clave, TB.BlueText),
+            "ui.ifbWaitingEvent" => Paso(clave, TB.Voz),
             _ => Paso(clave),
         };
         if (!primera) Anunciar("IFB: " + L.T(clave));
@@ -453,7 +450,7 @@ public sealed class VistaIfb
         {
             var db = vivo ? n.Programa : n.SinBajar;
             var bajado = vivo && n.Bajado;
-            _programaNota.Poner(bajado ? L.T("ui.ifbDucked") : "", TB.BlueText, true);
+            _programaNota.Poner(bajado ? L.T("ui.ifbDucked") : "", TB.Voz, true);
             _programaDb.Poner(Db(db), Colors.White);
             _barraPrograma.Poner(db, n.PicoPrograma, bajado ? n.SinBajar : null);
         }
@@ -467,7 +464,7 @@ public sealed class VistaIfb
         var quien = ("name", (object)_i.DirectorCue);
         var (texto, color, fuerte) = _i.Cue switch
         {
-            EstadoCue.Hablando => (L.T("ui.ifbCueSpeaking", quien), TB.BlueText, true),
+            EstadoCue.Hablando => (L.T("ui.ifbCueSpeaking", quien), TB.Voz, true),
             EstadoCue.Conectado => (L.T("ui.ifbCueConnected", quien), TB.Txt2, false),
             EstadoCue.DirectorConectando => (L.T("ui.ifbCueDirectorConnecting", quien), TB.Txt2, false),
             EstadoCue.Espera => (L.T("ui.ifbCueStandby"), TB.Txt2, false),
@@ -510,7 +507,7 @@ public sealed class VistaIfb
         contenido.Children.Add(TB.Linea(TB.B1));
         _opciones = new StackPanel { XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled };
         contenido.Children.Add(new ScrollViewer { Content = _opciones, MaxHeight = 360, HorizontalScrollMode = ScrollMode.Disabled });
-        contenido.Children.Add(FilaMenu(TB.Texto(L.T("ui.ifbWhereFrom"), 14, TB.BlueText, FontWeights.SemiBold), L.T("ui.ifbWhereFrom"), 44, () =>
+        contenido.Children.Add(FilaMenu(TB.Texto(L.T("ui.ifbWhereFrom"), 14, TB.Voz, FontWeights.SemiBold), L.T("ui.ifbWhereFrom"), 44, () =>
         {
             _menu.Hide();
             _ventanas.GuiaIfb();
@@ -549,7 +546,7 @@ public sealed class VistaIfb
         var fila = new Grid { ColumnSpacing = 10 };
         fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
         fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (elegida) fila.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 13, Foreground = TB.P(TB.BlueText) });
+        if (elegida) fila.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 13, Foreground = TB.P(TB.Voz) });
         var textos = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         textos.Children.Add(UnaLinea(nombre, 15, gris ? TB.Txt3 : Colors.White, FontWeights.SemiBold));
         if (detalle.Length > 0) textos.Children.Add(UnaLinea(detalle, 13, TB.Txt2));
@@ -638,8 +635,8 @@ internal sealed class Medidor
         Grid.SetColumn(naranja, 1);
         zona.Children.Add(naranja);
         Vista.Children.Add(zona);
-        Vista.Children.Add(new Border { Background = TB.P(Color.FromArgb(0x38, TB.Blue.R, TB.Blue.G, TB.Blue.B)), RenderTransform = _claro });
-        Vista.Children.Add(new Border { Background = TB.P(TB.Blue), RenderTransform = _nivel });
+        Vista.Children.Add(new Border { Background = TB.P(Color.FromArgb(0x38, TB.Voz.R, TB.Voz.G, TB.Voz.B)), RenderTransform = _claro });
+        Vista.Children.Add(new Border { Background = TB.P(TB.Voz), RenderTransform = _nivel });
         _pico.RenderTransform = _lugarPico;
         Vista.Children.Add(_pico);
         Vista.SizeChanged += (_, _) => PonerPico();

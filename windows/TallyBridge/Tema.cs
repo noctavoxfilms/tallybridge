@@ -32,9 +32,10 @@ public static class TB
     public static readonly Color Preview = Hex(0x00D94F);
     public static readonly Color PreviewBg = Hex(0x002A11);
     public static readonly Color Yellow = Hex(0xFFCC00);
-    public static readonly Color Blue = Hex(0x3090FF);
-    /// El azul para letras: el de las luces no se lee bien sobre negro.
-    public static readonly Color BlueText = Hex(0x6FB2FF);
+    /// La voz y los niveles, en blanco (Javier, 31 dic 2026: nada de azul).
+    public static readonly Color Voz = Colors.White;
+    /// Detener el IFB: sólido, más oscuro que el rojo del aire (el de «Terminar» en TallyComm).
+    public static readonly Color Detener = Hex(0xC4161C);
     public static readonly Color Orange = Hex(0xFF8C00);
     public static readonly Color Celda = Hex(0x161616);
     public static readonly Color Barra = Hex(0x1A1A1A);

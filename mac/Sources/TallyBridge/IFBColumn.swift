@@ -262,17 +262,17 @@ struct IFBColumn: View {
                     Label(ifb.listening ? t("ui.ifbListenStop") : t("ui.ifbListen"), systemImage: "headphones")
                         .font(.system(size: 15, weight: .semibold))
                         .frame(maxWidth: .infinity).frame(height: 42)
-                        .background(ifb.listening ? TB.voice.opacity(0.25) : TB.s2, in: RoundedRectangle(cornerRadius: 3))
-                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(ifb.listening ? TB.voice : TB.b1, lineWidth: 1))
+                        .foregroundStyle(ifb.listening ? Color.black : .white)
+                        .background(ifb.listening ? TB.voice : TB.s2, in: RoundedRectangle(cornerRadius: 3))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(ifb.listening ? t("ui.ifbListenStop") : t("ui.ifbListen"))
                 .disabled(!ifb.publishing)
                 Button { ifb.stop() } label: {
-                    Text(t("ui.ifbStop")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(hex: 0xFF6B6B))
+                    Text(t("ui.ifbStop")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 42)
-                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(TB.red.opacity(0.65), lineWidth: 1))
+                        .background(TB.stop, in: RoundedRectangle(cornerRadius: 3))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

@@ -35,6 +35,7 @@ enum TB {
     static let yellow = Color(hex: 0xFFCC00)
     static let voice = Color.white          // la voz y los niveles, en blanco (Javier, 31 dic 2026: nada de azul)
     static let voiceText = Color.white
+    static let stop = Color(hex: 0xC4161C)  // detener el IFB: sólido, más oscuro que el rojo del aire (el de «Terminar» en TallyComm)
     static let orange = Color(hex: 0xFF8C00)
 
     /// Barlow Condensed y Share Tech Mono (licencia OFL) van en Resources/fonts si están; sin ellas,
