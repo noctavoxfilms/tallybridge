@@ -36,7 +36,7 @@
     <ApplicationIcon>Assets\TallyBridge.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.0.4</Version>
+    <Version>2.0.5</Version>
     <Product>TallyBridge</Product>
     <Company>Noctavox</Company>
     <Copyright>Copyright © 2025 Noctavox</Copyright>

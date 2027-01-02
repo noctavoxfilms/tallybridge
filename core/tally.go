@@ -367,7 +367,7 @@ func (e *Engine) postNow(r *tallyReq) {
 	}
 	url := strings.TrimRight(r.dest.url, "/") + "/api/tally"
 	if r.dest.key != "" && !isByteStringSafe(r.dest.key) {
-		e.log("API Key inválida (contiene caracteres no válidos) — copia la clave desde SWITCHER API KEY en el dashboard del evento, no otro texto",
+		e.log("API Key inválida (contiene caracteres no válidos) — copia la «Clave del switcher» de tu evento, no otro texto",
 			"error", "logBadApiKey", nil)
 		e.emit("tally", withFields(body, map[string]any{"ok": false, "error": "invalid_api_key_chars"}))
 		return
