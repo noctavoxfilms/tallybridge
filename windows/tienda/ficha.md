@@ -1,6 +1,6 @@
 # Ficha de TallyBridge en la Microsoft Store
 
-Borrador (22 dic 2026; textos y paquete al día el 1 ene 2027). **No se envía a revisión sin el visto bueno de Javier.** El paquete sale del trabajo «paquete» de
+**Enviada a certificación el 1 ene 2027, con el sí de Javier.** Cada envío nuevo y «Publicar ahora» los decide él. El paquete sale del trabajo «paquete» de
 `.github/workflows/windows.yml` (`TallyBridge-Store-x64.msix`, sin firma: lo firma Microsoft).
 
 | Dato | Valor |
@@ -15,11 +15,11 @@ Borrador (22 dic 2026; textos y paquete al día el 1 ene 2027). **No se envía a
 | Sistema | Windows 10 versión 2004 (19041) o posterior, x64 |
 | Fecha límite del nombre | 22 mar 2027 |
 
-## Estado del borrador en Partner Center (22 dic 2026)
+## Lo que se envió desde Partner Center
 
 **Puesto el 1 ene 2027 en Partner Center:** textos con «IFB y retorno de programa» y 12 cámaras, capturas de la 2.0.4 en los tres idiomas y notas para el
-revisor. El paquete que va es el 2.0.4.0 (armado 53241986996, commit `20478c0`, md5 `114c1167949ed461ea6e742ca5634a78`, certificación de Microsoft en verde);
-lo arrastró Javier y está validado, solo para «Windows 10/11 Desktop». Las seis secciones dicen «Completado» y las credenciales están puestas; faltan la prueba frente a la laptop y su sí para enviar. Una captura se cambia subiendo la imagen en su mismo recuadro: conserva su texto.
+revisor. El paquete que va es el 2.0.5.0 (armado 53253816296, commit `7e5f1dd`, md5 `19df2b7d5aa72e0077d7141eb3136c8e`, certificación de Microsoft en verde);
+lo arrastró Javier y está validado, solo para «Windows 10/11 Desktop». Las seis secciones dicen «Completado» y las credenciales están puestas; la prueba frente a la laptop se hizo con él el mismo día. Una captura se cambia subiendo la imagen en su mismo recuadro: conserva su texto.
 
 | Sección | Estado |
 |---|---|
@@ -28,7 +28,7 @@ lo arrastró Javier y está validado, solo para «Windows 10/11 Desktop». Las s
 | Descripciones | Completas: inglés (Estados Unidos), español (España) y español (México), con 4 capturas cada una |
 | Opciones de envío | Completas: no se publica hasta apretar «Publicar ahora», aunque Microsoft lo apruebe; con la justificación de `runFullTrust` |
 | Notas para el revisor | Guardadas, sin credenciales («Información adicional sobre pruebas») |
-| Paquetes | Completa: `TallyBridge-Store-x64.msix` 2.0.4.0, validado; el 2.0.0.0 se quitó |
+| Paquetes | Completa: `TallyBridge-2.0.5.msix` 2.0.5.0, validado; los anteriores se quitaron |
 | Clasificación por edades | Completa (IARC 10.4): apta para todo público, con «Interacción de usuarios». Tipo «Todos los demás»; «Sí» a que los usuarios interactúan por voz (el Cue) y a que se limita a invitados (sala y PIN); el resto, «No» |
 | Credenciales del evento de prueba | Puestas por Javier (1 ene 2027): `Room` y `Key` del evento «Demo Show». Si se cambia la clave del switcher de ese evento, hay que cambiarla también ahí |
 
